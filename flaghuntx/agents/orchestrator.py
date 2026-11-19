@@ -150,6 +150,16 @@ class ChallengeSolver:
             return True
         return False
 
+    def interrupt_running(self) -> int:
+        """Kill any in-flight commands across this challenge's agents (used on pause)."""
+        killed = 0
+        for ag in self.agents.values():
+            try:
+                killed += ag.runner.interrupt()
+            except Exception:  # noqa: BLE001
+                pass
+        return killed
+
     def add_agent(self) -> str:
         if self.flag:
             return "already solved"

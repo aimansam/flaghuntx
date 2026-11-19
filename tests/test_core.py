@@ -298,3 +298,52 @@ def test_controller_hint_posts_to_blackboard(tmp_path):
         assert await c.hint("demo", "try SSTI") is True
         return s.board.read()
     assert "try SSTI" in asyncio.run(go())
+
+
+def test_runner_interrupt_kills_running_command(tmp_path):
+    """interrupt() stops an in-flight command and the result is marked interrupted."""
+    import asyncio
+    from flaghuntx.runtime.runner import Runner
+
+    async def go():
+        r = Runner(tmp_path, default_timeout=30)
+        task = asyncio.create_task(r.run("sleep 10; echo done"))
+        await asyncio.sleep(0.4)          # let it start
+        killed = r.interrupt()
+        res = await asyncio.wait_for(task, 5)
+        return killed, res
+
+    killed, res = asyncio.run(go())
+    assert killed == 1
+    assert res.interrupted and not res.timed_out
+    assert "done" not in res.output        # it never reached the echo
+    assert "INTERRUPTED" in res.render()
+
+
+def test_controller_pause_interrupts(tmp_path):
+    """Controller.set_paused(True) interrupts running commands via the solver."""
+    import asyncio
+    from flaghuntx.agents.control import Controller
+    from flaghuntx.runtime.runner import Runner
+
+    class FakeAgent:
+        def __init__(self, runner): self.runner = runner
+    class FakeSolver:
+        def __init__(self, runner):
+            self.ch = type("C", (), {"name": "demo"})()
+            self.agents = {"demo#1": FakeAgent(runner)}
+        def interrupt_running(self):
+            return sum(a.runner.interrupt() for a in self.agents.values())
+
+    async def go():
+        r = Runner(tmp_path, default_timeout=30)
+        c = Controller()
+        c.register(FakeSolver(r))
+        task = asyncio.create_task(r.run("sleep 10"))
+        await asyncio.sleep(0.4)
+        killed = c.set_paused(True)
+        res = await asyncio.wait_for(task, 5)
+        return killed, res
+
+    killed, res = asyncio.run(go())
+    assert killed == 1 and res.interrupted

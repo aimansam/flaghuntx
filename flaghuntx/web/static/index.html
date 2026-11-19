@@ -238,6 +238,11 @@ function logLine(ev){
     case "run_complete": t=`✔ complete: ${ev.solved}/${ev.total}  $${(ev.usd||0).toFixed(3)}`; break;
     case "run_error": t=`✖ error: ${ev.error}`; break;
     case "run_cancelled": t=`✖ cancelled`; break;
+    case "paused": t=`⏸ paused${ev.interrupted?` — interrupted ${ev.interrupted} running command(s)`:""}`; break;
+    case "resumed": t=`▶ resumed`; break;
+    case "hint": t=`💡 ${ev.challenge}: ${ev.text}`; break;
+    case "agent_stopped": t=`⏹ ${ev.agent} stopped`; break;
+    case "challenge_stopped": t=`⏹ ${ev.challenge} stopped`; break;
     case "skip": t=`⏭ ${ev.challenge}: ${ev.reason}`; break;
     default: return;
   }

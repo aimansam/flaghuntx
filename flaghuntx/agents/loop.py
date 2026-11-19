@@ -136,6 +136,8 @@ class Agent:
 
         results = []
         for call in calls:  # sequential: commands may depend on each other / share files
+            if self.controller:
+                await self.controller.wait_if_paused()  # don't start a new command while paused
             results.append(await one(call))
 
         stop_reason = None

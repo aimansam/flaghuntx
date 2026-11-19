@@ -138,10 +138,10 @@ def create_app(settings: Settings) -> FastAPI:
         if not state.controller:
             return {"error": "no active run"}
         paused = True if payload is None else bool(payload.get("paused", True))
-        state.controller.set_paused(paused)
+        killed = state.controller.set_paused(paused)
         if state.bus:
-            state.bus.emit("paused" if paused else "resumed")
-        return {"paused": state.controller.paused}
+            state.bus.emit("paused" if paused else "resumed", interrupted=killed)
+        return {"paused": state.controller.paused, "interrupted": killed}
 
     @app.post("/api/challenge/{name}/stop")
     async def stop_challenge(name: str):

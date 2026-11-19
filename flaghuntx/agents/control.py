@@ -24,8 +24,20 @@ class Controller:
     def paused(self) -> bool:
         return not self._resume.is_set()
 
-    def set_paused(self, paused: bool) -> None:
-        self._resume.clear() if paused else self._resume.set()
+    def set_paused(self, paused: bool) -> int:
+        """Pause/resume the run. Pausing also interrupts any in-flight commands.
+        Returns the number of commands interrupted (0 when resuming)."""
+        if not paused:
+            self._resume.set()
+            return 0
+        self._resume.clear()
+        killed = 0
+        for s in list(self.solvers.values()):
+            try:
+                killed += s.interrupt_running()
+            except Exception:  # noqa: BLE001
+                pass
+        return killed
 
     async def wait_if_paused(self) -> None:
         await self._resume.wait()

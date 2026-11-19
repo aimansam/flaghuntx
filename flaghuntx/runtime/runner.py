@@ -49,11 +49,18 @@ class ExecResult:
     full_path: Path | None  # where the untruncated output was saved, if truncated
     timed_out: bool = False
     blocked: str | None = None
+    interrupted: bool = False
 
     def render(self) -> str:
         if self.blocked:
             return f"[blocked by safety guard: {self.blocked}]"
-        head = f"[exit={self.exit_code}{' TIMEOUT' if self.timed_out else ''}]"
+        if self.interrupted:
+            flags = " INTERRUPTED (run paused — rerun after resume)"
+        elif self.timed_out:
+            flags = " TIMEOUT"
+        else:
+            flags = ""
+        head = f"[exit={self.exit_code}{flags}]"
         tail = f"\n[truncated; full output saved to {self.full_path}]" if self.full_path else ""
         return f"{head}\n{self.output}{tail}"
 
@@ -78,6 +85,17 @@ class Runner:
         (self.workdir / "tmp").mkdir(parents=True, exist_ok=True)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         self._n = 0
+        self._active: set = set()          # live processes, for interrupt()
+        self._interrupted_pids: set[int] = set()
+
+    def interrupt(self) -> int:
+        """Kill any command currently running in this runner (used by dashboard pause).
+        Returns how many processes were signalled."""
+        procs = list(self._active)
+        for proc in procs:
+            self._interrupted_pids.add(proc.pid)
+            self._kill(proc)
+        return len(procs)
 
     def _env(self) -> dict:
         env = dict(os.environ)
@@ -100,6 +118,7 @@ class Runner:
             stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT, start_new_session=True,
         )
+        self._active.add(proc)
         timed_out = False
         try:
             raw, _ = await asyncio.wait_for(proc.communicate(), timeout)
@@ -116,18 +135,21 @@ class Runner:
             self._kill(proc)
             raise
         finally:
+            self._active.discard(proc)
             self._kill(proc)  # reap leftover background children of this group
+        interrupted = proc.pid in self._interrupted_pids
+        self._interrupted_pids.discard(proc.pid)
         text = raw.decode("utf-8", errors="replace")
-        return self._finish(proc.returncode, text, timed_out)
+        return self._finish(proc.returncode, text, timed_out and not interrupted, interrupted)
 
-    def _finish(self, code, text: str, timed_out: bool) -> ExecResult:
+    def _finish(self, code, text: str, timed_out: bool, interrupted: bool = False) -> ExecResult:
         short, cut = truncate(text, self.output_limit)
         path = None
         if cut:
             self._n += 1
             path = self.out_dir / f"{self._n}.txt"
             path.write_text(text)
-        return ExecResult(code, short, path, timed_out=timed_out)
+        return ExecResult(code, short, path, timed_out=timed_out, interrupted=interrupted)
 
     @staticmethod
     def _kill(proc) -> None:
