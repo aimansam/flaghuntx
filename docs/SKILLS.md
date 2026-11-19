@@ -23,6 +23,11 @@ unknown labels fall back to **misc**.
 
 ## web
 Manual HTTP exploitation with `curl` and `requests` — no scanner/fuzzer.
+- **Known vulnerabilities (CVEs):** fingerprint the exact software/version (headers,
+  `generator` meta, favicon, JS lib versions, `/CHANGELOG`, `/package.json`, `/composer.json`,
+  shipped manifests), map it to documented CVEs/exploits, and reproduce them by hand in
+  Python/curl. Common targets: outdated CMS/plugins, Spring/Struts/Laravel/Rails/Flask,
+  template engines, (de)serialization and XML libs, ImageMagick.
 - Source/JS review, exposed `.git` and backups, robots/comments.
 - Auth & session logic, token handling (JWT algorithm/secret), access-control gaps (IDOR).
 - Injection: SQL, template (SSTI), OS command.
