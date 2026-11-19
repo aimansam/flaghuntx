@@ -22,6 +22,7 @@ from .tools import TOOLS, ToolContext, ToolOutcome, dispatch
 from .runner import Runner
 
 log = logging.getLogger(__name__)
+MAX_CONSECUTIVE_ERRORS = 3
 
 
 class StopSolving(Exception):
@@ -66,13 +67,27 @@ class Agent:
         ctx = ToolContext(agent=self.name, runner=self.runner, board=self.board,
                           on_submit=self._submit, web_enabled=self.settings.web_research)
         self.bus.emit("agent_start", agent=self.name, category=self.category)
+        errors = 0
         try:
             while self.steps < self.settings.team.max_steps:
                 self.steps += 1
-                await self._maybe_compact()
-                thinking = (self.steps % self.settings.team.replan_every == 0)
-                reply = await self.llm.chat(self._role(thinking), self.messages, self.ledger,
-                                            tools=TOOLS, max_tokens=8000)
+                try:
+                    await self._maybe_compact()
+                    thinking = (self.steps % self.settings.team.replan_every == 0)
+                    reply = await self.llm.chat(self._role(thinking), self.messages, self.ledger,
+                                                tools=TOOLS, max_tokens=8000)
+                except (BudgetExceeded, asyncio.CancelledError):
+                    raise
+                except Exception as e:  # transient: a blip shouldn't abort the whole agent
+                    errors += 1
+                    log.warning("agent %s step %d failed (%s)", self.name, self.steps, e)
+                    self.bus.emit("agent_error", agent=self.name, step=self.steps, error=str(e)[:300])
+                    if errors >= MAX_CONSECUTIVE_ERRORS:
+                        self.bus.emit("agent_done", agent=self.name, reason=f"repeated errors: {e}")
+                        return
+                    await asyncio.sleep(min(2 ** errors, 10))
+                    continue
+                errors = 0
                 self.messages.append(reply.message)
                 self.bus.emit("agent_step", agent=self.name, step=self.steps,
                               text=(reply.message.get("content") or "")[:2000],
@@ -97,12 +112,24 @@ class Agent:
             self.bus.emit("agent_done", agent=self.name, reason=f"error: {type(e).__name__}: {e}")
 
     async def _run_tools(self, ctx: ToolContext, calls: list[dict]) -> bool:
-        """Execute tool calls (bash/python sequentially, reads concurrently). Return True to stop."""
+        """Execute tool calls sequentially. Every tool_call id gets exactly one tool response
+        (the DeepSeek API 400s otherwise), and a broken call yields an error result, not a crash."""
         async def one(call: dict) -> tuple[str, ToolOutcome]:
-            fn = call["function"]
-            self.bus.emit("tool_call", agent=self.name, tool=fn["name"], args=fn["arguments"][:500])
-            outcome = await dispatch(ctx, fn["name"], fn["arguments"])
-            return call["id"], outcome
+            call_id = call.get("id") or "unknown"
+            try:
+                fn = call["function"]
+                name, args = fn["name"], fn.get("arguments", "{}")
+            except (KeyError, TypeError) as e:
+                return call_id, ToolOutcome(f"[error] malformed tool call: {e}")
+            self.bus.emit("tool_call", agent=self.name, tool=name, args=str(args)[:500])
+            try:
+                outcome = await dispatch(ctx, name, args)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # dispatch already guards, but never let a tool crash the agent
+                log.warning("tool %s raised: %s", name, e)
+                outcome = ToolOutcome(f"[error] {type(e).__name__}: {e}")
+            return call_id, outcome
 
         results = []
         for call in calls:  # sequential: commands may depend on each other / share files

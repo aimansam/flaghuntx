@@ -83,9 +83,9 @@ class ChallengeSolver:
 
         agents_started = 0
         try:
-            # First agent.
-            self._spawn(self._make_agent(1, category, angles))
-            agents_started = 1
+            # First agent. If even this can't be set up, the challenge ends unsolved (not a crash).
+            if self._try_spawn(1, category, angles):
+                agents_started = 1
             # Escalation loop.
             while not self.flag and any(not t.done() for t in self._tasks):
                 await self._wait_or_timeout(self.settings.team.escalate_after_steps)
@@ -94,9 +94,9 @@ class ChallengeSolver:
                 if (agents_started < self.settings.team.max_agents
                         and self.ledger.usage.usd >= self.settings.team.escalate_after_usd
                         and self.ledger.remaining > 0.02):
-                    agents_started += 1
-                    self.bus.emit("escalate", challenge=self.ch.name, agents=agents_started)
-                    self._spawn(self._make_agent(agents_started, category, angles))
+                    if self._try_spawn(agents_started + 1, category, angles):
+                        agents_started += 1
+                        self.bus.emit("escalate", challenge=self.ch.name, agents=agents_started)
                 elif all(t.done() for t in self._tasks):
                     break
             await asyncio.gather(*self._tasks, return_exceptions=True)
@@ -111,14 +111,25 @@ class ChallengeSolver:
                 "agents": agents_started, "seconds": round(time.time() - t0, 1),
                 "usage": self.ledger.usage.as_dict()}
 
-    def _spawn(self, agent: Agent) -> None:
+    def _try_spawn(self, idx: int, category: str, angles: list[str]) -> bool:
+        """Build and start one agent; a setup failure (e.g. file staging) is logged, not fatal."""
+        try:
+            agent = self._make_agent(idx, category, angles)
+        except Exception as e:  # noqa: BLE001
+            log.exception("failed to start agent %d for %s", idx, self.ch.name)
+            self.bus.emit("agent_error", agent=f"{self.ch.slug}#{idx}", error=f"setup: {e}")
+            return False
         self._tasks.append(asyncio.create_task(agent.run(), name=agent.name))
+        return True
 
     async def _wait_or_timeout(self, steps: int) -> None:
         """Wait roughly until escalation should be reconsidered, or an agent finishes early."""
+        if not self._tasks:
+            await asyncio.sleep(1.0)
+            return
         try:
-            done, pending = await asyncio.wait(self._tasks, timeout=max(20.0, steps * 2.0),
-                                               return_when=asyncio.FIRST_COMPLETED)
+            await asyncio.wait(self._tasks, timeout=max(20.0, steps * 2.0),
+                               return_when=asyncio.FIRST_COMPLETED)
         except Exception:
             pass
 

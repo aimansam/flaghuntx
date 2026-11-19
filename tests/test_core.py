@@ -181,3 +181,73 @@ def test_web_fetch_blocks_nonpublic():
     for url in ("http://127.0.0.1/", "http://169.254.169.254/latest/meta-data/",
                 "ftp://example.com/", "http://10.1.2.3/"):
         assert "blocked" in asyncio.run(web_fetch(url))
+
+
+# ---- failure handling ----
+def test_agent_survives_transient_then_crashes_after_limit(tmp_path):
+    """A failing LLM should not crash the agent immediately; it retries, then stops cleanly."""
+    import asyncio
+    from flaghuntx.agent import Agent, MAX_CONSECUTIVE_ERRORS
+    from flaghuntx.blackboard import Blackboard
+    from flaghuntx.config import load_settings
+    from flaghuntx.cost import Ledger
+    from flaghuntx.events import EventBus
+    from flaghuntx.flags import FlagDetector
+    from flaghuntx.runner import Runner
+    from flaghuntx.challenge import load_challenge
+
+    settings = load_settings("nonexistent.toml")
+    calls = {"n": 0}
+
+    class BoomLLM:
+        async def chat(self, *a, **k):
+            calls["n"] += 1
+            raise RuntimeError("boom")
+
+    ch = load_challenge(Path("examples/enc_base64"))
+    bus = EventBus()
+    wd = tmp_path / "wd"; wd.mkdir()
+    ag = Agent("t#1", "misc", ch, "", BoomLLM(), settings, Runner(wd),
+               Blackboard(wd / "n.md"), FlagDetector(settings.flag_regex),
+               Ledger(limit=1.0), bus, lambda f, a: asyncio.sleep(0, result=True))
+    asyncio.run(ag.run())
+    assert calls["n"] == MAX_CONSECUTIVE_ERRORS  # stopped after the limit, not on first error
+    assert any(e["kind"] == "agent_done" and "repeated errors" in e.get("reason", "")
+               for e in bus.history)
+
+
+def test_run_tools_answers_every_call_even_when_malformed(tmp_path):
+    """Every tool_call id must get a tool response (API 400s otherwise), even if malformed."""
+    import asyncio
+    from flaghuntx.agent import Agent
+    from flaghuntx.blackboard import Blackboard
+    from flaghuntx.config import load_settings
+    from flaghuntx.cost import Ledger
+    from flaghuntx.events import EventBus
+    from flaghuntx.flags import FlagDetector
+    from flaghuntx.runner import Runner
+    from flaghuntx.challenge import load_challenge
+    from flaghuntx.tools import ToolContext
+
+    settings = load_settings("nonexistent.toml")
+    ch = load_challenge(Path("examples/enc_base64"))
+    wd = tmp_path / "wd"; wd.mkdir()
+    bus = EventBus()
+    ag = Agent("t#1", "misc", ch, "", None, settings, Runner(wd),
+               Blackboard(wd / "n.md"), FlagDetector(settings.flag_regex),
+               Ledger(limit=1.0), bus, lambda f, a: asyncio.sleep(0, result=False))
+    ctx = ToolContext(agent="t#1", runner=ag.runner, board=ag.board, on_submit=ag._submit)
+    calls = [
+        {"id": "a", "type": "function", "function": {"name": "bash", "arguments": '{"cmd":"echo hi"}'}},
+        {"id": "b", "type": "function"},            # malformed: no function body
+        {"id": "c", "function": {"name": "nope"}},  # unknown tool, no args
+    ]
+    asyncio.run(ag._run_tools(ctx, calls))
+    answered = {m["tool_call_id"] for m in ag.messages if m.get("role") == "tool"}
+    assert answered == {"a", "b", "c"}
+
+
+def test_web_fetch_bad_scheme_and_search_error_are_strings():
+    import asyncio
+    from flaghuntx.research import web_fetch
+    assert "blocked" in asyncio.run(web_fetch("notaurl"))

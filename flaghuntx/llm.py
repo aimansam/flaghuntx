@@ -88,5 +88,7 @@ class LLM:
 
         usage = usage_from_response(resp.usage, self.price(role.model))
         ledger.charge(usage)
+        if not resp.choices:
+            raise RuntimeError("LLM returned no choices")
         choice = resp.choices[0]
         return Reply(_message_to_dict(choice.message), usage, choice.finish_reason or "")

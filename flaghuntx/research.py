@@ -7,6 +7,7 @@ or the URL, with a generic User-Agent.
 """
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import logging
 import re
@@ -47,6 +48,23 @@ def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=20, follow_redirects=True, headers={"User-Agent": UA})
 
 
+async def _request(method: str, url: str, **kw) -> httpx.Response:
+    """One request with a single retry on transient transport/timeout errors."""
+    last: Exception | None = None
+    for attempt in range(2):
+        try:
+            async with _client() as c:
+                r = await c.request(method, url, **kw)
+                r.raise_for_status()
+                return r
+        except (httpx.TransportError, httpx.TimeoutException) as e:
+            last = e
+            await asyncio.sleep(1.5)
+        except httpx.HTTPStatusError:
+            raise
+    raise last if last else RuntimeError("request failed")
+
+
 def _decode_ddg(href: str) -> str:
     """DuckDuckGo wraps result links as /l/?uddg=<encoded-target>."""
     if "uddg=" in href:
@@ -58,12 +76,10 @@ def _decode_ddg(href: str) -> str:
 
 async def web_search(query: str, max_results: int = 8) -> str:
     try:
-        async with _client() as c:
-            r = await c.post(SEARCH_URL, data={"q": query})
-            r.raise_for_status()
-            html = r.text
+        r = await _request("POST", SEARCH_URL, data={"q": query})
+        html = r.text
     except Exception as e:  # noqa: BLE001
-        return f"[search error] {type(e).__name__}: {e}"
+        return f"[search error] {type(e).__name__}: {e} — rely on local analysis if this persists"
 
     links = re.findall(r'<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
                        html, re.S)
@@ -94,11 +110,9 @@ async def web_fetch(url: str, limit: int = 6000) -> str:
     if not _host_is_public(p.hostname):
         return "[blocked] host is non-public (loopback/private/link-local); research only reaches public sites"
     try:
-        async with _client() as c:
-            r = await c.get(url)
-            r.raise_for_status()
-            ctype = r.headers.get("content-type", "")
-            text = r.text
+        r = await _request("GET", url)
+        ctype = r.headers.get("content-type", "")
+        text = r.text
     except Exception as e:  # noqa: BLE001
         return f"[fetch error] {type(e).__name__}: {e}"
     if "html" in ctype.lower() or text.lstrip()[:1] == "<":
