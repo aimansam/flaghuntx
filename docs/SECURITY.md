@@ -11,6 +11,11 @@ that runs with your user's privileges.
 
 ### Run it where that is acceptable
 
+- **Docker Compose (recommended).** `docker compose up -d --build` runs the dashboard and
+  agents inside a container, so "the host" the agents act on is the disposable container,
+  not your machine. This is the simplest way to get isolation without per-challenge
+  sandboxing. The container still has outbound network and runs as root *inside itself* —
+  treat it as throwaway and don't mount sensitive host paths into it.
 - A disposable VM, a dedicated CTF box, or a throwaway cloud instance.
 - A low-privilege user account, optionally via `exec.run_as_user` (commands then run as
   `sudo -u <user>`), ideally with `sudo` limited to that.

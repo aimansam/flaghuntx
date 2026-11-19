@@ -36,7 +36,23 @@ See [docs/COST.md](docs/COST.md) for the full breakdown. In short:
 | Per-challenge & per-run budget caps | Hard spend ceiling |
 | Cancel-on-flag | The whole team stops the moment a flag is accepted |
 
-## Install
+## Quick start (Docker — recommended)
+
+Agents run their commands *inside* the container, so nothing executes on your host. The
+image ships the CTF toolchain (file, binwalk, radare2, gdb, tshark, sqlmap, john, steghide,
+pwntools, pycryptodome, z3, …).
+
+```bash
+cp .env.example .env     # set DEEPSEEK_API_KEY (and CTFD_URL / CTFD_TOKEN to fetch)
+docker compose up -d --build
+# open http://localhost:8000
+```
+
+Two services come up: `flaghuntx` (the dashboard) and `fetcher` (pulls new CTFd challenges
+every minute). They share `./challenges` and `./runs`, so fetched challenges appear in the
+dashboard and runs persist. First build takes a few minutes.
+
+## Install (without Docker)
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate

@@ -1,0 +1,10 @@
+.git
+.venv
+runs
+challenges
+*.db
+.env
+__pycache__
+*.pyc
+*.egg-info
+.pytest_cache

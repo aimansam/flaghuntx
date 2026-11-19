@@ -1,0 +1,45 @@
+# FlagHuntX: dashboard + cron-style CTFd fetcher, sharing challenges/ and runs/.
+#
+#   cp .env.example .env     # set DEEPSEEK_API_KEY (and CTFD_URL / CTFD_TOKEN for fetching)
+#   docker compose up -d --build
+#   open http://localhost:8000
+#
+# Agents run their commands *inside* these containers, not on your host.
+
+services:
+  flaghuntx:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: flaghuntx:latest
+    env_file: .env
+    environment:
+      # Persist the run DB into the shared runs/ volume.
+      DB_PATH: /app/runs/flaghuntx.db
+      RUNS_DIR: /app/runs
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./challenges:/app/challenges
+      - ./runs:/app/runs
+      # Optional: provide your own config (create config.toml first, or leave commented).
+      # - ./config.toml:/app/config.toml:ro
+    restart: unless-stopped
+
+  # Cron-style fetcher: pulls newly released CTFd challenges every minute. No AI, no UI.
+  fetcher:
+    image: flaghuntx:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    env_file: .env
+    environment:
+      CHALLENGES_DIR: challenges
+      FETCH_INTERVAL: "60"
+    volumes:
+      - ./challenges:/app/challenges
+      - ./runs:/app/runs
+    entrypoint: ["/app/scripts/fetch_loop.sh"]
+    restart: unless-stopped
+    depends_on:
+      - flaghuntx
