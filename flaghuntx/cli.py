@@ -105,11 +105,13 @@ def doctor():
         typer.secho(f"  {'✓' if ok else '✗'} {name}", fg="green" if ok else "red")
     missing = missing_report()
     if missing:
+        from .environment import PY_MODULES
+        pip_pkgs = set(PY_MODULES.values())
         typer.secho("\nMissing (install hints):", bold=True)
-        apt = sorted({pkg for _, pkg in missing if pkg and "(" not in pkg and pkg.islower()})
-        typer.echo("  apt:  sudo apt install " + " ".join(p for p in apt if p not in
-                   {"pwntools", "pycryptodome", "z3-solver", "sympy", "gmpy2", "requests", "pillow", "volatility3"}))
-        typer.echo("  pip:  pip install pwntools pycryptodome z3-solver sympy gmpy2 requests pillow volatility3")
+        apt = sorted({pkg for _, pkg in missing if pkg and "(" not in pkg and pkg.islower() and pkg not in pip_pkgs})
+        if apt:
+            typer.echo("  apt:  sudo apt install " + " ".join(apt))
+        typer.echo("  pip:  pip install " + " ".join(sorted(pip_pkgs)))
 
 
 def _serve_impl(config: Path = Path("config.toml"), host: str = "127.0.0.1", port: int = 8000):

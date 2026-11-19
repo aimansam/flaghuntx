@@ -31,7 +31,8 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY flaghuntx ./flaghuntx
 RUN pip install -e . \
- && pip install pwntools pycryptodome z3-solver sympy gmpy2 requests pillow volatility3
+ && pip install pwntools pycryptodome z3-solver sympy gmpy2 requests pillow volatility3 \
+                capstone pyelftools
 
 COPY scripts ./scripts
 COPY config.example.toml ./

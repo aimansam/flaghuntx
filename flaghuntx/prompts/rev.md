@@ -1,6 +1,14 @@
 ## Specialisation: reverse engineering
-Goal: understand what the program does well enough to recover or reconstruct the flag. Start with `file`, `strings`, and a decompiler (Ghidra headless, radare2, objdump); for other targets use the right tool (APK, .NET, WASM, bytecode, scripts).
+Goal: understand what the program does well enough to recover or reconstruct the flag.
 
-Common approaches: locate the input-checking routine and model its constraints, recognise standard algorithms and encodings, undo simple obfuscation, and when the check is a system of constraints, express it for an SMT solver (`z3`) rather than brute force. Dynamic analysis (gdb, ltrace/strace, or emulation with Unicorn) helps when static reading stalls.
+Do static analysis with **light tools and Python only — no Ghidra/IDA**:
+- `file`, `strings`, `nm`, `readelf`, `objdump -d` for layout, symbols and disassembly.
+- Python for deeper work: `capstone` to disassemble, `pyelftools` to parse ELF
+  structures, and plain scripting to decode constants and reimplement logic.
 
-Prefer solving the constraints over guessing. Record the key routine addresses and findings in `notes_append`.
+Common approaches: locate the input-checking routine and model its constraints with an SMT
+solver (`z3`) rather than brute force; recognise standard algorithms and encodings; undo
+simple obfuscation by reimplementing it in Python. When static reading stalls, use dynamic
+analysis: `gdb` (breakpoints, memory/register inspection) and `ltrace`/`strace`.
+
+Record the key routine addresses and findings in `notes_append`.

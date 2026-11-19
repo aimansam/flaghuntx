@@ -265,10 +265,11 @@ async function loadTools(){
   const row = (n,ok)=>`<div>${ok?"✓":"✗"} <span style="color:${ok?'var(--green)':'var(--red)'}">${n}</span></div>`;
   el("cli-tools").innerHTML = Object.entries(j.cli).sort().map(([n,ok])=>row(n,ok)).join("");
   el("py-tools").innerHTML = Object.entries(j.py).sort().map(([n,ok])=>row(n,ok)).join("");
-  const apt=j.missing.filter(m=>m.pkg&&/^[a-z0-9.+-]+$/.test(m.pkg)&&!["pwntools","pycryptodome","z3-solver","sympy","gmpy2","requests","pillow","volatility3"].includes(m.pkg)).map(m=>m.pkg);
+  const PIP=["pwntools","pycryptodome","z3-solver","sympy","gmpy2","requests","pillow","volatility3","capstone","pyelftools"];
+  const apt=j.missing.filter(m=>m.pkg&&/^[a-z0-9.+-]+$/.test(m.pkg)&&!PIP.includes(m.pkg)).map(m=>m.pkg);
   el("install-hints").textContent =
     (apt.length?`apt:  sudo apt install ${[...new Set(apt)].join(" ")}\n`:"")+
-    `pip:  pip install pwntools pycryptodome z3-solver sympy gmpy2 requests pillow volatility3`;
+    `pip:  pip install ${PIP.join(" ")}`;
 }
 el("tools-refresh").onclick = loadTools;
 

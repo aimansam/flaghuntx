@@ -61,7 +61,7 @@ dashboard and runs persist. First build takes a few minutes.
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e .
 # CTF tooling the agents will use (install what you need):
-pip install pwntools pycryptodome z3-solver sympy gmpy2 requests pillow volatility3
+pip install pwntools pycryptodome z3-solver sympy gmpy2 requests pillow volatility3 capstone pyelftools
 flaghuntx doctor         # see what's installed, get install hints
 ```
 

@@ -46,12 +46,12 @@ Triage with `file`/`checksec`/`gdb`/`objdump`, then build the exploit in pwntool
 
 ## rev (reverse engineering)
 Understand the program well enough to recover/reconstruct the flag.
-- Static: `file`, `strings`, `objdump`, `gdb`, Ghidra headless if available.
+- Static — **light tools and Python only, no Ghidra/IDA/radare2**: `file`, `strings`, `nm`,
+  `readelf`, `objdump -d`, plus `capstone` (disassembly) and `pyelftools` (ELF parsing).
 - Locate the input-check routine and model its constraints with an SMT solver (`z3`) instead
   of brute force.
-- Recognise standard algorithms/encodings; undo simple obfuscation.
-- Dynamic: `gdb`, `ltrace`/`strace`, emulation (Unicorn) when static reading stalls.
-- (No radare2 in the image; use gdb/objdump/binutils.)
+- Recognise standard algorithms/encodings; undo simple obfuscation by reimplementing in Python.
+- Dynamic (when static stalls): `gdb`, `ltrace`/`strace`.
 
 ## forensics
 Identify the artifact (`file`, `binwalk`, `exiftool`) then pick the toolchain.

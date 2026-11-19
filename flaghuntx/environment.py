@@ -10,7 +10,7 @@ import shutil
 CLI_TOOLS = {
     "file": "", "strings": "binutils", "xxd": "xxd", "binwalk": "binwalk",
     "exiftool": "libimage-exiftool-perl", "foremost": "foremost", "checksec": "checksec",
-    "gdb": "gdb", "objdump": "binutils", "radare2": "radare2 (r2)", "nm": "binutils",
+    "gdb": "gdb", "objdump": "binutils", "nm": "binutils", "readelf": "binutils", "ltrace": "ltrace",
     "tshark": "tshark", "tcpdump": "tcpdump", "steghide": "steghide", "zsteg": "zsteg (gem)",
     "nc": "netcat", "curl": "curl", "wget": "wget", "openssl": "openssl", "sage": "sagemath",
     "volatility3": "volatility3", "vol": "volatility3",
@@ -18,13 +18,13 @@ CLI_TOOLS = {
 PY_MODULES = {
     "pwn": "pwntools", "Crypto": "pycryptodome", "z3": "z3-solver",
     "sympy": "sympy", "gmpy2": "gmpy2", "requests": "requests", "PIL": "pillow",
+    "capstone": "capstone", "elftools": "pyelftools",
 }
 
 
 @functools.lru_cache(maxsize=1)
 def detect() -> dict:
-    cli = {name: bool(shutil.which(name if name != "radare2" else "r2") or shutil.which(name))
-           for name in CLI_TOOLS}
+    cli = {name: bool(shutil.which(name)) for name in CLI_TOOLS}
     py = {}
     import importlib.util
     for mod in PY_MODULES:
