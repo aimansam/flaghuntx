@@ -37,6 +37,14 @@ TOOLS: list[dict] = [
         {"flag": {"type": "string"}}, ["flag"]),
     _fn("give_up", "Stop working when you are truly stuck; explain what you tried.",
         {"reason": {"type": "string"}}, ["reason"]),
+    _fn("web_search", "Search the public web (read-only) for references — CVEs, advisories, "
+        "documentation, writeups. Use to identify known vulnerabilities for a fingerprinted "
+        "software/version. Returns titles, URLs and snippets.",
+        {"query": {"type": "string"}}, ["query"]),
+    _fn("web_fetch", "Fetch a public web page (read-only) and return its text — e.g. a CVE/NVD "
+        "entry or advisory found via web_search. Public hosts only. Not for interacting with "
+        "the challenge service (use bash/python for that).",
+        {"url": {"type": "string"}}, ["url"]),
 ]
 
 TOOL_NAMES = {t["function"]["name"] for t in TOOLS}
@@ -49,6 +57,7 @@ class ToolContext:
     board: Blackboard
     on_submit: Callable[[str, str], Awaitable[str]]  # (flag, agent) -> message for the model
     read_limit: int = 6000
+    web_enabled: bool = True
     script_n: int = field(default=0)
 
 
@@ -119,5 +128,13 @@ async def _dispatch(ctx: ToolContext, name: str, a: dict) -> ToolOutcome:
     if name == "give_up":
         await ctx.board.append(ctx.agent, "GAVE UP: " + str(a.get("reason", ""))[:500])
         return ToolOutcome("ok", stop="give_up")
+
+    if name in ("web_search", "web_fetch"):
+        if not ctx.web_enabled:
+            return ToolOutcome("[web research is disabled in config; rely on local analysis]")
+        from . import research
+        if name == "web_search":
+            return ToolOutcome(await research.web_search(str(a["query"])))
+        return ToolOutcome(await research.web_fetch(str(a["url"])))
 
     return ToolOutcome(f"[error] unknown tool {name}")

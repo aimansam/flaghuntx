@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     ctfd_token: str = ""
 
     base_url: str = "https://api.deepseek.com"
+    web_research: bool = True   # allow agents read-only web_search/web_fetch (CVE/advisory lookup)
     flag_regex: str = r"[A-Za-z0-9_]{2,20}\{[^}\s]{3,200}\}"
     context_tokens: int = 1_000_000
     compact_at_tokens: int = 120_000  # compact well before the window: long context costs money

@@ -63,7 +63,8 @@ class Agent:
         return RoleModel(model=base.model, thinking=thinking)
 
     async def run(self) -> None:
-        ctx = ToolContext(agent=self.name, runner=self.runner, board=self.board, on_submit=self._submit)
+        ctx = ToolContext(agent=self.name, runner=self.runner, board=self.board,
+                          on_submit=self._submit, web_enabled=self.settings.web_research)
         self.bus.emit("agent_start", agent=self.name, category=self.category)
         try:
             while self.steps < self.settings.team.max_steps:

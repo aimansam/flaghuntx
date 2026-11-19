@@ -149,3 +149,35 @@ def test_challenge_prompt_includes_angle():
     ch = load_challenge(Path("examples/crypto_rsa"))
     p = challenge_user_prompt(ch, angle="try cube root")
     assert "try cube root" in p and "baby-rsa" in p
+
+
+# ---- web research tools ----
+def test_research_tools_registered():
+    from flaghuntx.tools import TOOL_NAMES
+    assert {"web_search", "web_fetch"} <= TOOL_NAMES
+
+
+def test_research_disabled(tmp_path):
+    import asyncio
+    from flaghuntx.tools import ToolContext, dispatch
+    from flaghuntx.runner import Runner
+    from flaghuntx.blackboard import Blackboard
+
+    async def never(flag, agent):
+        return "ACCEPTED"
+    ctx = ToolContext(agent="t", runner=Runner(tmp_path), board=Blackboard(tmp_path / "n.md"),
+                      on_submit=never, web_enabled=False)
+    out = asyncio.run(dispatch(ctx, "web_search", '{"query": "x"}'))
+    assert "disabled" in out.text
+
+
+def test_web_fetch_blocks_nonpublic():
+    import asyncio
+    from flaghuntx.research import web_fetch, _host_is_public
+    assert _host_is_public("127.0.0.1") is False
+    assert _host_is_public("169.254.169.254") is False
+    assert _host_is_public("10.0.0.1") is False
+    # blocked before any network call
+    for url in ("http://127.0.0.1/", "http://169.254.169.254/latest/meta-data/",
+                "ftp://example.com/", "http://10.1.2.3/"):
+        assert "blocked" in asyncio.run(web_fetch(url))

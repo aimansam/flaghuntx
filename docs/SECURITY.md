@@ -43,6 +43,22 @@ Agents can reach the network (needed for remote challenge services and OSINT). I
 restrict this, run inside a network namespace / firewall that allows only the challenge
 endpoints. FlagHuntX does not firewall for you.
 
+### Web research tools (`web_search` / `web_fetch`)
+
+Agents can look up CVEs/advisories on the public web. These are **read-only reference**
+lookups, not another way to attack:
+
+- `web_fetch` allows only `http`/`https` and refuses non-public hosts — loopback, private,
+  link-local (incl. the `169.254.169.254` cloud-metadata range), reserved and multicast — so
+  it can't be turned into an SSRF primitive against internal infrastructure.
+- Only the query or URL is sent, with a generic User-Agent; no user or project data leaves the
+  machine.
+- The scope prompt forbids sending exploits/credentials to any host discovered this way;
+  exploitation still targets the challenge endpoint only.
+- Turn the capability off entirely with `web_research = false` in `config.toml` (then both
+  tools return a "disabled" message). It still reaches third-party sites when on, so disable it
+  if that is not acceptable in your environment.
+
 ## CTFd submission
 
 Auto-submit is **off** unless you pass `--submit`. Even then, only format-valid flags are

@@ -1,6 +1,7 @@
 # Copy to config.toml and adjust. Every key is optional; defaults live in flaghuntx/config.py.
 
 base_url = "https://api.deepseek.com"
+web_research = true   # allow agents read-only web_search/web_fetch for CVE/advisory lookup
 flag_regex = '[A-Za-z0-9_]{2,20}\{[^}\s]{3,200}\}'
 
 [models]
