@@ -36,7 +36,20 @@ See [docs/COST.md](docs/COST.md) for the full breakdown. In short:
 | Per-challenge & per-run budget caps | Hard spend ceiling |
 | Cancel-on-flag | The whole team stops the moment a flag is accepted |
 
-## Quick start (Docker — recommended)
+## Quick start
+
+One command sets everything up — Docker if it's available, otherwise a local `.venv`:
+
+```bash
+./install.sh            # zero-config; then edit .env to add DEEPSEEK_API_KEY
+# ...
+./clean.sh              # remove everything it generated (keeps .env/config/challenges)
+```
+
+`./install.sh --docker` or `--local` forces a mode; `./clean.sh --challenges` also drops
+fetched challenges. The rest of this section explains the two modes.
+
+## Docker (recommended)
 
 Agents run their commands *inside* the container, so nothing executes on your host. The
 image ships a focused toolchain — the Python stack (pwntools, pycryptodome, z3, sympy, gmpy2,
