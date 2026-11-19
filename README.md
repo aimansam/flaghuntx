@@ -139,6 +139,7 @@ point — verify them against the
 ## Docs
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — components and data flow
+- [docs/SKILLS.md](docs/SKILLS.md) — what each category specialist can do
 - [docs/COST.md](docs/COST.md) — cost model and tuning
 - [docs/SECURITY.md](docs/SECURITY.md) — execution model and scope rules
 
