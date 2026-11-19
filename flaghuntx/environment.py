@@ -5,13 +5,14 @@ from __future__ import annotations
 import functools
 import shutil
 
+# Python + basic tools only. No automated scanners/fuzzers/crackers
+# (nmap/sqlmap/ffuf/john/hashcat) by design — agents probe manually with curl/requests/Python.
 CLI_TOOLS = {
     "file": "", "strings": "binutils", "xxd": "xxd", "binwalk": "binwalk",
     "exiftool": "libimage-exiftool-perl", "foremost": "foremost", "checksec": "checksec",
     "gdb": "gdb", "objdump": "binutils", "radare2": "radare2 (r2)", "nm": "binutils",
-    "tshark": "tshark", "nmap": "nmap", "ffuf": "ffuf", "sqlmap": "sqlmap",
-    "john": "john", "hashcat": "hashcat", "steghide": "steghide", "zsteg": "zsteg (gem)",
-    "nc": "netcat", "curl": "curl", "openssl": "openssl", "sage": "sagemath",
+    "tshark": "tshark", "tcpdump": "tcpdump", "steghide": "steghide", "zsteg": "zsteg (gem)",
+    "nc": "netcat", "curl": "curl", "wget": "wget", "openssl": "openssl", "sage": "sagemath",
     "volatility3": "volatility3", "vol": "volatility3",
 }
 PY_MODULES = {

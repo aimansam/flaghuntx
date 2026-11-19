@@ -17,7 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       binwalk foremost libimage-exiftool-perl steghide \
       gdb ltrace strace \
       `# radare2 is no longer packaged in Debian; use gdb/objdump, or add r2 manually` \
-      tshark tcpdump nmap sqlmap john \
+      `# no scanners/fuzzers/crackers (nmap/sqlmap/ffuf/john) by design — Python + basics only` \
+      tshark tcpdump \
       netcat-openbsd curl wget openssl ca-certificates git unzip p7zip-full \
       poppler-utils qpdf \
       build-essential libgmp-dev libmpfr-dev libmpc-dev libssl-dev \

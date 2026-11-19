@@ -39,8 +39,11 @@ See [docs/COST.md](docs/COST.md) for the full breakdown. In short:
 ## Quick start (Docker — recommended)
 
 Agents run their commands *inside* the container, so nothing executes on your host. The
-image ships the CTF toolchain (file, binwalk, radare2, gdb, tshark, sqlmap, john, steghide,
-pwntools, pycryptodome, z3, …).
+image ships a focused toolchain — the Python stack (pwntools, pycryptodome, z3, sympy, gmpy2,
+requests) plus basic tools (file, strings, binwalk, xxd, exiftool, foremost, steghide, gdb,
+objdump, tshark, tcpdump, nc, curl, openssl). By design there are **no automated scanners,
+fuzzers or crackers** (no nmap/sqlmap/ffuf/john) — agents hunt flags by reasoning and small,
+targeted scripts.
 
 ```bash
 cp .env.example .env     # set DEEPSEEK_API_KEY (and CTFD_URL / CTFD_TOKEN to fetch)
