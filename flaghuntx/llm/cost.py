@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from .config import Price
+from ..config import Price
 
 
 def is_peak(now: datetime | None = None) -> bool:

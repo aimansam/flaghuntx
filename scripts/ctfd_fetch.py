@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from flaghuntx.ctfd import fetch_to_dir  # noqa: E402
+from flaghuntx.challenges.ctfd import fetch_to_dir  # noqa: E402
 
 
 def load_dotenv(path: Path) -> None:

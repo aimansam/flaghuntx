@@ -5,8 +5,8 @@ from __future__ import annotations
 import functools
 from pathlib import Path
 
-from ..challenge import Challenge
-from ..environment import installed_summary
+from ...challenges.model import Challenge
+from ...runtime.environment import installed_summary
 
 _DIR = Path(__file__).parent
 CATEGORIES = ["web", "crypto", "pwn", "rev", "forensics", "misc", "osint"]

@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from flaghuntx.challenge import discover
+from flaghuntx.challenges.model import discover
 from flaghuntx.config import load_settings
-from flaghuntx.cost import Ledger, Usage
-from flaghuntx.events import EventBus
+from flaghuntx.llm.cost import Ledger, Usage
+from flaghuntx.infra.events import EventBus
 from flaghuntx.llm import Reply
-from flaghuntx.orchestrator import Orchestrator
+from flaghuntx.agents.orchestrator import Orchestrator
 
 
 class MockLLM:

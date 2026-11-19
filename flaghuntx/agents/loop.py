@@ -12,14 +12,14 @@ import asyncio
 import logging
 
 from .blackboard import Blackboard
-from .config import RoleModel, Settings
-from .cost import BudgetExceeded, Ledger
-from .events import EventBus
-from .flags import FlagDetector
-from .llm import LLM
+from ..config import RoleModel, Settings
+from ..llm.cost import BudgetExceeded, Ledger
+from ..infra.events import EventBus
+from ..challenges.flags import FlagDetector
+from ..llm import LLM
 from .prompts import challenge_user_prompt, system_prompt
 from .tools import TOOLS, ToolContext, ToolOutcome, dispatch
-from .runner import Runner
+from ..runtime.runner import Runner
 
 log = logging.getLogger(__name__)
 MAX_CONSECUTIVE_ERRORS = 3

@@ -7,13 +7,13 @@ import logging
 import time
 from pathlib import Path
 
-from .challenge import Challenge, discover
+from .challenges.model import Challenge, discover
 from .config import Settings
-from .ctfd import CTFdClient
-from .events import EventBus
+from .challenges.ctfd import CTFdClient
+from .infra.events import EventBus
 from .llm import LLM
-from .orchestrator import Orchestrator
-from .store import Store
+from .agents.orchestrator import Orchestrator
+from .infra.store import Store
 
 log = logging.getLogger(__name__)
 MAX_WRONG_ATTEMPTS = 3

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI, RateLimitError
 
-from .config import Price, RoleModel, Settings
+from ..config import Price, RoleModel, Settings
 from .cost import Ledger, Usage, usage_from_response
 
 log = logging.getLogger(__name__)

@@ -11,15 +11,15 @@ import logging
 import time
 from pathlib import Path
 
-from .agent import Agent
+from .loop import Agent
 from .blackboard import Blackboard
-from .challenge import Challenge
-from .config import Settings
-from .cost import Ledger
-from .events import EventBus
-from .flags import FlagDetector
-from .llm import LLM
-from .runner import Runner
+from ..challenges.model import Challenge
+from ..config import Settings
+from ..llm.cost import Ledger
+from ..infra.events import EventBus
+from ..challenges.flags import FlagDetector
+from ..llm import LLM
+from ..runtime.runner import Runner
 from .triage import classify
 
 log = logging.getLogger(__name__)

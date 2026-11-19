@@ -9,7 +9,7 @@ from typing import Optional
 import typer
 
 from .config import load_settings
-from .environment import detect, missing_report
+from .runtime.environment import detect, missing_report
 
 app = typer.Typer(add_completion=False, invoke_without_command=True,
                   help="Cost-efficient multi-agent CTF solver (DeepSeek). Run with no command to open the dashboard.")
@@ -105,7 +105,7 @@ def doctor():
         typer.secho(f"  {'✓' if ok else '✗'} {name}", fg="green" if ok else "red")
     missing = missing_report()
     if missing:
-        from .environment import PY_MODULES
+        from .runtime.environment import PY_MODULES
         pip_pkgs = set(PY_MODULES.values())
         typer.secho("\nMissing (install hints):", bold=True)
         apt = sorted({pkg for _, pkg in missing if pkg and "(" not in pkg and pkg.islower() and pkg not in pip_pkgs})

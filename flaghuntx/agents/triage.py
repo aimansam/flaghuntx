@@ -5,12 +5,12 @@ import json
 import logging
 from pathlib import Path
 
-from .challenge import Challenge
-from .config import Settings
-from .cost import Ledger
-from .llm import LLM
+from ..challenges.model import Challenge
+from ..config import Settings
+from ..llm.cost import Ledger
+from ..llm import LLM
 from .prompts import CATEGORIES, normalize_category
-from .runner import Runner
+from ..runtime.runner import Runner
 
 log = logging.getLogger(__name__)
 

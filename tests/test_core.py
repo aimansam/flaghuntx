@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 
 from flaghuntx.config import Price, load_settings
-from flaghuntx.cost import Ledger, BudgetExceeded, Usage, usage_from_response, is_peak
-from flaghuntx.flags import FlagDetector, format_to_regex
-from flaghuntx.runner import Runner, check_command, truncate
-from flaghuntx.challenge import discover, load_challenge
-from flaghuntx.prompts import normalize_category, system_prompt, challenge_user_prompt
+from flaghuntx.llm.cost import Ledger, BudgetExceeded, Usage, usage_from_response, is_peak
+from flaghuntx.challenges.flags import FlagDetector, format_to_regex
+from flaghuntx.runtime.runner import Runner, check_command, truncate
+from flaghuntx.challenges.model import discover, load_challenge
+from flaghuntx.agents.prompts import normalize_category, system_prompt, challenge_user_prompt
 
 
 # ---- flags ----
@@ -153,15 +153,15 @@ def test_challenge_prompt_includes_angle():
 
 # ---- web research tools ----
 def test_research_tools_registered():
-    from flaghuntx.tools import TOOL_NAMES
+    from flaghuntx.agents.tools import TOOL_NAMES
     assert {"web_search", "web_fetch"} <= TOOL_NAMES
 
 
 def test_research_disabled(tmp_path):
     import asyncio
-    from flaghuntx.tools import ToolContext, dispatch
-    from flaghuntx.runner import Runner
-    from flaghuntx.blackboard import Blackboard
+    from flaghuntx.agents.tools import ToolContext, dispatch
+    from flaghuntx.runtime.runner import Runner
+    from flaghuntx.agents.blackboard import Blackboard
 
     async def never(flag, agent):
         return "ACCEPTED"
@@ -173,7 +173,7 @@ def test_research_disabled(tmp_path):
 
 def test_web_fetch_blocks_nonpublic():
     import asyncio
-    from flaghuntx.research import web_fetch, _host_is_public
+    from flaghuntx.runtime.research import web_fetch, _host_is_public
     assert _host_is_public("127.0.0.1") is False
     assert _host_is_public("169.254.169.254") is False
     assert _host_is_public("10.0.0.1") is False
@@ -187,14 +187,14 @@ def test_web_fetch_blocks_nonpublic():
 def test_agent_survives_transient_then_crashes_after_limit(tmp_path):
     """A failing LLM should not crash the agent immediately; it retries, then stops cleanly."""
     import asyncio
-    from flaghuntx.agent import Agent, MAX_CONSECUTIVE_ERRORS
-    from flaghuntx.blackboard import Blackboard
+    from flaghuntx.agents import Agent, MAX_CONSECUTIVE_ERRORS
+    from flaghuntx.agents.blackboard import Blackboard
     from flaghuntx.config import load_settings
-    from flaghuntx.cost import Ledger
-    from flaghuntx.events import EventBus
-    from flaghuntx.flags import FlagDetector
-    from flaghuntx.runner import Runner
-    from flaghuntx.challenge import load_challenge
+    from flaghuntx.llm.cost import Ledger
+    from flaghuntx.infra.events import EventBus
+    from flaghuntx.challenges.flags import FlagDetector
+    from flaghuntx.runtime.runner import Runner
+    from flaghuntx.challenges.model import load_challenge
 
     settings = load_settings("nonexistent.toml")
     calls = {"n": 0}
@@ -219,15 +219,15 @@ def test_agent_survives_transient_then_crashes_after_limit(tmp_path):
 def test_run_tools_answers_every_call_even_when_malformed(tmp_path):
     """Every tool_call id must get a tool response (API 400s otherwise), even if malformed."""
     import asyncio
-    from flaghuntx.agent import Agent
-    from flaghuntx.blackboard import Blackboard
+    from flaghuntx.agents import Agent
+    from flaghuntx.agents.blackboard import Blackboard
     from flaghuntx.config import load_settings
-    from flaghuntx.cost import Ledger
-    from flaghuntx.events import EventBus
-    from flaghuntx.flags import FlagDetector
-    from flaghuntx.runner import Runner
-    from flaghuntx.challenge import load_challenge
-    from flaghuntx.tools import ToolContext
+    from flaghuntx.llm.cost import Ledger
+    from flaghuntx.infra.events import EventBus
+    from flaghuntx.challenges.flags import FlagDetector
+    from flaghuntx.runtime.runner import Runner
+    from flaghuntx.challenges.model import load_challenge
+    from flaghuntx.agents.tools import ToolContext
 
     settings = load_settings("nonexistent.toml")
     ch = load_challenge(Path("examples/enc_base64"))
@@ -249,5 +249,5 @@ def test_run_tools_answers_every_call_even_when_malformed(tmp_path):
 
 def test_web_fetch_bad_scheme_and_search_error_are_strings():
     import asyncio
-    from flaghuntx.research import web_fetch
+    from flaghuntx.runtime.research import web_fetch
     assert "blocked" in asyncio.run(web_fetch("notaurl"))

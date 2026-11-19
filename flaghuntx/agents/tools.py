@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from .blackboard import Blackboard
-from .runner import Runner, truncate
+from ..runtime.runner import Runner, truncate
 
 
 def _fn(name: str, desc: str, props: dict, required: list[str]) -> dict:
@@ -132,7 +132,7 @@ async def _dispatch(ctx: ToolContext, name: str, a: dict) -> ToolOutcome:
     if name in ("web_search", "web_fetch"):
         if not ctx.web_enabled:
             return ToolOutcome("[web research is disabled in config; rely on local analysis]")
-        from . import research
+        from ..runtime import research
         if name == "web_search":
             return ToolOutcome(await research.web_search(str(a["query"])))
         return ToolOutcome(await research.web_fetch(str(a["url"])))

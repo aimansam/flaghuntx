@@ -13,11 +13,11 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from ..challenge import discover
+from ..challenges.model import discover
 from ..config import Settings
-from ..environment import detect, missing_report
-from ..events import EventBus
-from ..store import Store
+from ..runtime.environment import detect, missing_report
+from ..infra.events import EventBus
+from ..infra.store import Store
 
 STATIC = Path(__file__).parent / "static"
 

@@ -25,27 +25,24 @@ Dashboard (serve) ─────┘                        │
 ## Modules
 
 | File | Responsibility |
-|---|---|
-| `config.py` | Settings from `.env` + `config.toml` (pydantic-settings). |
-| `llm.py` | DeepSeek client (OpenAI-compatible). Retries, thinking toggle, usage → cost. |
-| `cost.py` | `Usage`, peak/off-peak pricing, `Ledger` with parent chaining and `BudgetExceeded`. |
-| `runner.py` | Runs commands on the host: own process group, timeout+kill, output truncation + spill, denylist. |
-| `tools.py` | Tool JSON schemas (constant) and dispatch. |
-| `environment.py` | Detects installed CLI tools / Python libs for `doctor` and the system prompt. |
-| `prompts/` | `base.md` + per-category specialist prompts; `__init__.py` assembles a cacheable system prompt. |
-| `agent.py` | The ReAct loop, passive flag detection, history compaction. |
-| `triage.py` | Deterministic recon + one classification call → category, hypotheses, angles. |
-| `orchestrator.py` | `ChallengeSolver` (team + escalation + cancel-on-flag) and `Orchestrator` (run scheduler). |
-| `blackboard.py` | Shared `notes.md` for a challenge's agents. |
-| `flags.py` | Flag regex detection/validation, format override. |
-| `challenge.py` | Challenge model, discovery, staging files into agent workdirs. |
-| `ctfd.py` | CTFd API client (list, download, submit). |
-| `run.py` | Wires a run; `SubmitManager` (validation + attempt cap). |
-| `store.py` | SQLite persistence of runs, results, events. |
-| `events.py` | In-process pub/sub `EventBus`. |
-| `web/app.py` + `web/static/` | FastAPI dashboard (primary interface): status, doctor, challenges, runs, solve/stop, WebSocket event stream. |
-| `cli.py` | Launches the dashboard by default; `solve`/`doctor`/`serve` remain as a fallback. |
-| `scripts/ctfd_fetch.py` + `scripts/fetch_cron.sh` | Standalone CTFd fetch, run by cron every minute (not AI/UI driven). |
+Top level: `config.py` (settings from `.env` + `config.toml`), `cli.py` (launches the
+dashboard by default; `solve`/`doctor`/`serve` remain as a fallback), `run.py` (wires a run;
+`SubmitManager` with flag validation + attempt cap).
+
+Each subpackage re-exports its public names from its `__init__.py`, so callers import from the
+package root (e.g. `from flaghuntx.agents import Agent, Orchestrator`).
+
+| Subpackage | Modules | Responsibility |
+|---|---|---|
+| `llm/` | `client.py`, `cost.py` | DeepSeek client (retries, thinking toggle); `Usage`, peak/off-peak pricing, `Ledger` (parent chaining) + `BudgetExceeded`. |
+| `agents/` | `loop.py`, `orchestrator.py`, `triage.py`, `tools.py`, `blackboard.py`, `prompts/` | ReAct loop (flag detection, compaction, error limit); `ChallengeSolver` + `Orchestrator`; triage; tool schemas + dispatch; shared `notes.md`; cacheable per-category system prompts. |
+| `runtime/` | `runner.py`, `environment.py`, `research.py` | Host command runner (process group, timeout+kill, truncation + spill, denylist); CTF-tool detection; read-only `web_search`/`web_fetch` with SSRF guard. |
+| `challenges/` | `model.py`, `flags.py`, `ctfd.py` | Challenge model + discovery + staging; flag regex detection/validation; CTFd API client (list/download/submit, `fetch_to_dir`). |
+| `infra/` | `events.py`, `store.py` | In-process pub/sub `EventBus`; SQLite persistence of runs, results, events. |
+| `web/` | `app.py`, `static/` | FastAPI dashboard (primary interface): status, doctor, challenges, runs, solve/stop, WebSocket stream. |
+
+Standalone: `scripts/ctfd_fetch.py` + `scripts/fetch_cron.sh` + `scripts/fetch_loop.sh` —
+CTFd fetch run by cron (or the compose `fetcher` service) every minute, not AI/UI driven.
 
 ## Key flows
 
