@@ -1,0 +1,1 @@
+{"name":"baby-rsa","category":"crypto","points":150,"description":"Small public exponent, no padding. Recover the plaintext flag.","flag_format":"flag{...}"}

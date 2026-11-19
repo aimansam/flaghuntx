@@ -1,0 +1,43 @@
+# Copy to config.toml and adjust. Every key is optional; defaults live in flaghuntx/config.py.
+
+base_url = "https://api.deepseek.com"
+flag_regex = '[A-Za-z0-9_]{2,20}\{[^}\s]{3,200}\}'
+
+[models]
+# role = { model, thinking }
+triage  = { model = "deepseek-v4-pro", thinking = false }
+solver  = { model = "deepseek-v4-pro", thinking = false }
+planner = { model = "deepseek-v4-pro", thinking = true }   # used for stuck re-plans
+compact = { model = "deepseek-v4-pro", thinking = false }  # switch to "deepseek-flash" to save more
+
+# USD per 1M tokens. Verify at https://api-docs.deepseek.com/quick_start/pricing
+# peak = 2x off-peak; peak hours UTC Mon-Fri 01-04 and 06-10.
+[prices."deepseek-v4-pro"]
+hit = 0.022
+miss = 0.66
+out = 1.98
+[prices."deepseek-flash"]
+hit = 0.003
+miss = 0.15
+out = 0.6
+
+[budget]
+per_challenge = 0.50
+per_run = 5.00
+
+[team]
+max_agents = 3
+escalate_after_steps = 15
+escalate_after_usd = 0.05
+max_steps = 60
+replan_every = 20
+
+[exec]
+default_timeout = 120
+max_timeout = 600
+output_limit = 3000
+run_as_user = ""   # e.g. "ctf" to run commands via sudo -u ctf
+
+[concurrency]
+challenges = 4
+llm_calls = 16

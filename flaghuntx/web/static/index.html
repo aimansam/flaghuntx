@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlagHuntX</title>
+<style>
+  :root { --bg:#0e1116; --panel:#161b22; --border:#272e3a; --fg:#e6edf3; --muted:#8b949e;
+          --green:#3fb950; --yellow:#d29922; --red:#f85149; --accent:#58a6ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--fg); }
+  header { display:flex; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  h1 { font-size:16px; margin:0; letter-spacing:1px; }
+  h1 span { color:var(--accent); }
+  input, button { font:inherit; background:var(--panel); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:6px 10px; }
+  button { cursor:pointer; } button:hover { border-color:var(--accent); }
+  button.go { background:var(--accent); color:#06101f; border:none; font-weight:bold; }
+  label { color:var(--muted); display:flex; gap:6px; align-items:center; }
+  .stats { margin-left:auto; display:flex; gap:18px; }
+  .stat b { color:var(--accent); font-size:16px; }
+  main { display:grid; grid-template-columns: 320px 1fr; gap:12px; padding:12px 16px; height:calc(100vh - 58px); }
+  @media (max-width:800px){ main{ grid-template-columns:1fr; height:auto; } }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; overflow:auto; }
+  .chal { padding:8px; border:1px solid var(--border); border-radius:6px; margin-bottom:8px; }
+  .chal .name { font-weight:bold; }
+  .chal .meta { color:var(--muted); font-size:12px; }
+  .chal.solved { border-color:var(--green); }
+  .chal.unsolved { border-color:var(--yellow); }
+  .badge { font-size:11px; padding:1px 6px; border-radius:10px; border:1px solid var(--border); }
+  .flag { color:var(--green); word-break:break-all; }
+  #log div { padding:1px 0; border-bottom:1px solid #1c2230; white-space:pre-wrap; word-break:break-word; }
+  .k-tool_call{color:var(--muted);} .k-flag_accepted{color:var(--green);font-weight:bold;}
+  .k-triaged{color:var(--accent);} .k-escalate{color:var(--yellow);} .k-challenge_done{color:#fff;}
+  .t { color:#4b5563; }
+</style>
+</head>
+<body>
+<header>
+  <h1>FLAG<span>HUNT</span>X</h1>
+  <label>path <input id="path" value="challenges" size="16"></label>
+  <label>budget $ <input id="budget" value="2.00" size="5"></label>
+  <label><input type="checkbox" id="submit"> submit</label>
+  <button class="go" id="start">Solve</button>
+  <button id="stop">Stop</button>
+  <div class="stats">
+    <div class="stat">solved <b id="s-solved">0</b></div>
+    <div class="stat">spend <b id="s-usd">$0.00</b></div>
+    <div class="stat">cache <b id="s-cache">0%</b></div>
+  </div>
+</header>
+<main>
+  <div class="panel" id="challenges"></div>
+  <div class="panel" id="log"></div>
+</main>
+<script>
+const chals = {};
+const el = id => document.getElementById(id);
+function fmtTime(ts){ return new Date(ts*1000).toLocaleTimeString(); }
+
+function renderChal(name){
+  const c = chals[name];
+  let node = document.getElementById("c-"+name);
+  if(!node){
+    node = document.createElement("div");
+    node.id = "c-"+name;
+    el("challenges").appendChild(node);
+  }
+  node.className = "chal " + (c.status||"");
+  node.innerHTML = `<div class="name">${name} <span class="badge">${c.category||"?"}</span></div>`+
+    `<div class="meta">${c.status||"running"} · $${(c.usd||0).toFixed(3)} · ${c.agents||1} agent(s)</div>`+
+    (c.flag?`<div class="flag">🚩 ${c.flag}</div>`:"");
+}
+
+function logLine(ev){
+  const log = el("log");
+  const d = document.createElement("div");
+  d.className = "k-"+ev.kind;
+  let txt = "";
+  switch(ev.kind){
+    case "challenge_start": txt = `▶ ${ev.challenge}`; break;
+    case "triaged": txt = `🔎 ${ev.challenge}: ${ev.category} — ${(ev.hypotheses||[]).join("; ")}`; break;
+    case "escalate": txt = `➕ ${ev.challenge}: ${ev.agents} agents`; break;
+    case "tool_call": txt = `⚙ ${ev.agent} ${ev.tool} ${(ev.args||"").slice(0,80)}`; break;
+    case "flag_accepted": txt = `🚩 ${ev.challenge}: ${ev.flag}`; break;
+    case "submit_result": txt = `📤 ${ev.challenge}: ${ev.status}`; break;
+    case "challenge_done": txt = `■ ${ev.challenge}: ${ev.status} ($${(ev.usd||0).toFixed(3)})`; break;
+    case "run_complete": txt = `✔ run complete: ${ev.solved}/${ev.total}  $${(ev.usd||0).toFixed(3)}`; break;
+    case "skip": txt = `⏭ ${ev.challenge}: ${ev.reason}`; break;
+    default: return;
+  }
+  d.innerHTML = `<span class="t">${fmtTime(ev.ts)}</span> ${txt}`;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  if(log.children.length > 1500) log.removeChild(log.firstChild);
+}
+
+let totalUsd = 0, hit = 0, miss = 0, solved = 0;
+function handle(ev){
+  logLine(ev);
+  const c = (name) => (chals[name] = chals[name] || {});
+  if(ev.challenge){ c(ev.challenge); }
+  if(ev.kind==="triaged"){ chals[ev.challenge].category = ev.category; renderChal(ev.challenge); }
+  if(ev.kind==="escalate"){ chals[ev.challenge].agents = ev.agents; renderChal(ev.challenge); }
+  if(ev.kind==="flag_accepted"){ chals[ev.challenge].flag = ev.flag; chals[ev.challenge].status="solved"; renderChal(ev.challenge); }
+  if(ev.kind==="challenge_start"){ renderChal(ev.challenge); }
+  if(ev.kind==="challenge_done"){
+    Object.assign(chals[ev.challenge], {status:ev.status, flag:ev.flag, usd:ev.usd});
+    renderChal(ev.challenge);
+  }
+  if(ev.kind==="run_complete"){
+    el("s-solved").textContent = ev.solved;
+    el("s-usd").textContent = "$"+(ev.usd||0).toFixed(2);
+    el("s-cache").textContent = Math.round((ev.cache_ratio||0)*100)+"%";
+  }
+}
+
+let ws;
+function connect(){
+  ws = new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
+  ws.onmessage = e => handle(JSON.parse(e.data));
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+
+el("start").onclick = async () => {
+  for(const k in chals) delete chals[k];
+  el("challenges").innerHTML = ""; el("log").innerHTML = "";
+  const r = await fetch("/api/solve", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({path: el("path").value, budget: parseFloat(el("budget").value),
+      submit: el("submit").checked})});
+  const j = await r.json();
+  if(j.error) alert(j.error); else connect();
+};
+el("stop").onclick = () => fetch("/api/stop", {method:"POST"});
+connect();
+</script>
+</body>
+</html>

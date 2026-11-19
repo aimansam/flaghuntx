@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.env
+config.toml
+runs/
+challenges/
+flaghuntx.db
+.pytest_cache/
