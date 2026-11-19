@@ -29,11 +29,12 @@ DEFAULT_ANGLES = ["most-likely intended path", "an alternative technique", "care
 
 class ChallengeSolver:
     def __init__(self, ch: Challenge, settings: Settings, llm: LLM, bus: EventBus,
-                 run_ledger: Ledger, run_dir: Path, submit_fn):
+                 run_ledger: Ledger, run_dir: Path, submit_fn, controller=None):
         self.ch = ch
         self.settings = settings
         self.llm = llm
         self.bus = bus
+        self.controller = controller
         self.ledger = Ledger(limit=settings.budget.per_challenge, parent=run_ledger)
         self.workdir = run_dir / ch.slug
         self.workdir.mkdir(parents=True, exist_ok=True)
@@ -43,6 +44,10 @@ class ChallengeSolver:
         self.flag: str | None = None
         self._flag_lock = asyncio.Lock()
         self._tasks: list[asyncio.Task] = []
+        self.agents: dict[str, Agent] = {}
+        self._task_by_name: dict[str, asyncio.Task] = {}
+        self.category: str = ch.category
+        self.angles: list[str] = []
 
     async def _on_flag(self, flag: str, agent: str) -> bool:
         async with self._flag_lock:
@@ -68,7 +73,8 @@ class ChallengeSolver:
                         self.settings.exec.max_timeout, self.settings.exec.run_as_user)
         angle = angles[(idx - 1) % len(angles)] if angles else DEFAULT_ANGLES[(idx - 1) % len(DEFAULT_ANGLES)]
         return Agent(name, category, self.ch, angle, self.llm, self.settings, runner,
-                     self.board, self.detector, self.ledger, self.bus, self._on_flag)
+                     self.board, self.detector, self.ledger, self.bus, self._on_flag,
+                     controller=self.controller)
 
     async def solve(self) -> dict:
         t0 = time.time()
@@ -76,6 +82,9 @@ class ChallengeSolver:
         info = await classify(self.ch, Runner(self.workdir / "_triage"), self.llm, self.settings, self.ledger)
         category = info["category"]
         angles = info.get("angles") or DEFAULT_ANGLES
+        self.category, self.angles = category, angles
+        if self.controller:
+            self.controller.register(self)
         self.bus.emit("triaged", challenge=self.ch.name, category=category,
                       hypotheses=info.get("hypotheses", []))
         if info.get("hypotheses"):
@@ -103,6 +112,8 @@ class ChallengeSolver:
         finally:
             for t in self._tasks:
                 t.cancel()
+            if self.controller:
+                self.controller.unregister(self.ch.name)
 
         status = "solved" if self.flag else "unsolved"
         self.bus.emit("challenge_done", challenge=self.ch.name, status=status, flag=self.flag,
@@ -119,8 +130,49 @@ class ChallengeSolver:
             log.exception("failed to start agent %d for %s", idx, self.ch.name)
             self.bus.emit("agent_error", agent=f"{self.ch.slug}#{idx}", error=f"setup: {e}")
             return False
-        self._tasks.append(asyncio.create_task(agent.run(), name=agent.name))
+        task = asyncio.create_task(agent.run(), name=agent.name)
+        self._tasks.append(task)
+        self.agents[agent.name] = agent
+        self._task_by_name[agent.name] = task
         return True
+
+    # --- live control (called from the dashboard via Controller) -------------
+    def cancel_all(self) -> None:
+        self.bus.emit("challenge_stopped", challenge=self.ch.name)
+        for t in self._tasks:
+            t.cancel()
+
+    def stop_agent(self, name: str) -> bool:
+        task = self._task_by_name.get(name)
+        if task and not task.done():
+            task.cancel()
+            self.bus.emit("agent_stopped", challenge=self.ch.name, agent=name)
+            return True
+        return False
+
+    def add_agent(self) -> str:
+        if self.flag:
+            return "already solved"
+        if self.ledger.remaining <= 0.02:
+            return "challenge budget exhausted"
+        idx = max((int(n.rsplit("#", 1)[-1]) for n in self._task_by_name), default=0) + 1
+        if self._try_spawn(idx, self.category, self.angles):
+            self.bus.emit("escalate", challenge=self.ch.name,
+                          agents=sum(not t.done() for t in self._tasks), manual=True)
+            return f"added agent #{idx}"
+        return "failed to add agent"
+
+    async def add_hint(self, text: str) -> None:
+        await self.board.append("director", text.strip()[:600])
+        self.bus.emit("hint", challenge=self.ch.name, text=text.strip()[:200])
+
+    def snapshot(self) -> dict:
+        agents = [{"name": n, "steps": getattr(self.agents.get(n), "steps", 0),
+                   "running": not t.done()}
+                  for n, t in self._task_by_name.items()]
+        return {"name": self.ch.name, "category": self.category or self.ch.category,
+                "flag": self.flag, "usd": round(self.ledger.usage.usd, 4),
+                "remaining": round(self.ledger.remaining, 4), "agents": agents}
 
     async def _wait_or_timeout(self, steps: int) -> None:
         """Wait roughly until escalation should be reconsidered, or an agent finishes early."""
@@ -135,12 +187,14 @@ class ChallengeSolver:
 
 
 class Orchestrator:
-    def __init__(self, settings: Settings, llm: LLM, bus: EventBus, run_dir: Path, submit_fn):
+    def __init__(self, settings: Settings, llm: LLM, bus: EventBus, run_dir: Path, submit_fn,
+                 controller=None):
         self.settings = settings
         self.llm = llm
         self.bus = bus
         self.run_dir = run_dir
         self.submit_fn = submit_fn
+        self.controller = controller
         self.run_ledger = Ledger(limit=settings.budget.per_run)
         self.sem = asyncio.Semaphore(settings.concurrency.challenges)
 
@@ -165,7 +219,8 @@ class Orchestrator:
                                     "category": ch.category, "agents": 0, "seconds": 0, "usage": {"usd": 0}})
                     return
                 solver = ChallengeSolver(ch, self.settings, self.llm, self.bus,
-                                         self.run_ledger, self.run_dir, self.submit_fn)
+                                         self.run_ledger, self.run_dir, self.submit_fn,
+                                         controller=self.controller)
                 try:
                     results.append(await solver.solve())
                 except Exception as e:  # noqa: BLE001

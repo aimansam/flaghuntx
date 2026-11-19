@@ -44,6 +44,17 @@
   th { color:var(--muted); font-weight:normal; } tr.clickable:hover { background:#1c2230; cursor:pointer; }
   .muted { color:var(--muted); } .hint { color:var(--muted); font-size:12px; }
   code { background:#0b0e13; padding:1px 5px; border-radius:4px; }
+  .cc { border:1px solid var(--border); border-radius:8px; padding:8px; margin-bottom:10px; }
+  .cc.solved { border-color:var(--green); }
+  .cc .hd { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .cc .hd .name { font-weight:bold; }
+  .cc .hd .sp { margin-left:auto; color:var(--muted); font-size:12px; }
+  .cc button { padding:3px 8px; font-size:12px; }
+  .ag { display:flex; align-items:center; gap:8px; padding:3px 0 3px 8px; font-size:12px; border-top:1px solid #1c2230; }
+  .ag .an { color:var(--accent); } .ag .ad { color:var(--muted); }
+  .hintrow { display:flex; gap:6px; margin-top:6px; }
+  .hintrow input { flex:1; }
+  button:disabled { opacity:.4; cursor:default; }
 </style>
 </head>
 <body>
@@ -75,10 +86,11 @@
     <label>max agents <input id="maxagents" value="3" size="3"></label>
     <label><input type="checkbox" id="submit"> submit to CTFd</label>
     <button class="go" id="start">▶ Solve</button>
-    <button class="danger" id="stop">■ Stop</button>
+    <button id="pause">⏸ Pause</button>
+    <button class="danger" id="stop">■ Stop run</button>
   </div>
   <div class="grid">
-    <div class="panel"><div class="muted" style="margin-bottom:6px">Challenges</div><div class="cardgrid" id="live-cards"></div></div>
+    <div class="panel"><div class="muted" style="margin-bottom:6px">Agents (live control)</div><div id="control"></div></div>
     <div class="panel"><div class="muted" style="margin-bottom:6px">Live log</div><div id="log"></div></div>
   </div>
 </section>
@@ -157,16 +169,62 @@ function setStats(solved,usd,cache){
   if(cache!=null) el("s-cache").textContent = Math.round((+cache)*100)+"%";
 }
 
-// ---- live solve ----
-const live = {};
-function renderLive(name){
-  const c = live[name]; let node = el("lc-"+name);
-  if(!node){ node=document.createElement("div"); node.id="lc-"+name; el("live-cards").appendChild(node); }
-  node.className = "card "+(c.status||"running");
-  node.innerHTML = `<div class="name">${name} <span class="badge">${c.category||"?"}</span></div>`+
-    `<div class="meta">${c.status||"running"} · $${(c.usd||0).toFixed(3)} · ${c.agents||1} agent(s)</div>`+
-    (c.flag?`<div class="flag">🚩 ${c.flag}</div>`:"");
+// ---- live solve + agent control ----
+const solved = {};  // challenge -> flag (sticky, since finished challenges leave the live snapshot)
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function renderControl(){
+  const r = await jget("/api/run");
+  el("pause").textContent = r.paused ? "▶ Resume" : "⏸ Pause";
+  const box = el("control");
+  const chals = r.challenges || [];
+  if(!r.active && !chals.length){
+    box.innerHTML = '<div class="hint">No active run. Start one above, then control agents here live.</div>';
+    return;
+  }
+  box.innerHTML = chals.map(c => {
+    const flag = c.flag || solved[c.name];
+    if(c.flag) solved[c.name] = c.flag;
+    const n = encodeURIComponent(c.name);
+    const agents = (c.agents||[]).map(a => `
+      <div class="ag"><span class="an">${esc(a.name)}</span>
+        <span class="ad">${a.running ? "step "+a.steps : "stopped"}</span>
+        ${a.running ? `<button data-stopag="${n}|${encodeURIComponent(a.name)}">stop</button>` : ""}</div>`).join("");
+    return `<div class="cc ${flag?'solved':''}">
+      <div class="hd"><span class="name">${esc(c.name)}</span>
+        <span class="badge">${esc(c.category||'?')}</span>
+        <span class="sp">$${(c.usd||0).toFixed(3)} left $${(c.remaining||0).toFixed(3)}</span></div>
+      ${flag?`<div class="flag">🚩 ${esc(flag)}</div>`:""}
+      ${agents}
+      <div class="hintrow">
+        <button data-add="${n}">+ agent</button>
+        <button class="danger" data-stopch="${n}">stop challenge</button>
+        <input placeholder="hint to team…" data-hint="${n}">
+      </div>
+    </div>`;
+  }).join("");
 }
+
+// delegated control actions
+el("control").addEventListener("click", async (e)=>{
+  const t = e.target;
+  if(t.dataset.add){ const j = await jpost(`/api/challenge/${t.dataset.add}/add_agent`); if(j.result) toast(j.result); renderControl(); }
+  else if(t.dataset.stopch){ await jpost(`/api/challenge/${t.dataset.stopch}/stop`); renderControl(); }
+  else if(t.dataset.stopag){ const [c,a]=t.dataset.stopag.split("|"); await jpost(`/api/challenge/${c}/agent/${a}/stop`); renderControl(); }
+});
+el("control").addEventListener("keydown", async (e)=>{
+  if(e.key==="Enter" && e.target.dataset.hint){
+    const text = e.target.value.trim(); if(!text) return;
+    await jpost(`/api/challenge/${e.target.dataset.hint}/hint`, {text});
+    e.target.value=""; toast("hint sent");
+  }
+});
+el("pause").onclick = async ()=>{ const r=await jget("/api/run"); await jpost("/api/pause",{paused:!r.paused}); renderControl(); };
+function toast(m){ const d=el("log"); const n=document.createElement("div"); n.innerHTML=`<span class="t">·</span> ${esc(m)}`; d.appendChild(n); d.scrollTop=d.scrollHeight; }
+
+let controlTimer;
+function startControlPoll(){ clearInterval(controlTimer); controlTimer=setInterval(renderControl, 2000); renderControl(); }
+
 function logLine(ev){
   const log = el("log"); const d = document.createElement("div"); d.className="k-"+ev.kind;
   let t=""; switch(ev.kind){
@@ -189,14 +247,11 @@ function logLine(ev){
 }
 function handle(ev){
   logLine(ev);
-  if(ev.challenge){ live[ev.challenge]=live[ev.challenge]||{}; }
-  if(ev.kind==="challenge_start") renderLive(ev.challenge);
-  if(ev.kind==="triaged"){ live[ev.challenge].category=ev.category; renderLive(ev.challenge); }
-  if(ev.kind==="escalate"){ live[ev.challenge].agents=ev.agents; renderLive(ev.challenge); }
-  if(ev.kind==="flag_accepted"){ Object.assign(live[ev.challenge],{flag:ev.flag,status:"solved"}); renderLive(ev.challenge); }
-  if(ev.kind==="challenge_done"){ Object.assign(live[ev.challenge],{status:ev.status,flag:ev.flag,usd:ev.usd}); renderLive(ev.challenge); }
-  if(ev.kind==="run_complete"){ setStats(ev.solved,ev.usd,ev.cache_ratio); el("run-pill").textContent="idle"; el("run-pill").className="pill"; }
-  if(ev.kind==="run_error"||ev.kind==="run_cancelled"){ el("run-pill").textContent="idle"; el("run-pill").className="pill"; }
+  if(ev.kind==="flag_accepted"){ solved[ev.challenge]=ev.flag; renderControl(); }
+  if(ev.kind==="challenge_start"||ev.kind==="triaged"||ev.kind==="escalate"
+     ||ev.kind==="challenge_done"||ev.kind==="agent_stopped"||ev.kind==="challenge_stopped"){ renderControl(); }
+  if(ev.kind==="run_complete"){ setStats(ev.solved,ev.usd,ev.cache_ratio); el("run-pill").textContent="idle"; el("run-pill").className="pill"; clearInterval(controlTimer); renderControl(); }
+  if(ev.kind==="run_error"||ev.kind==="run_cancelled"){ el("run-pill").textContent="idle"; el("run-pill").className="pill"; clearInterval(controlTimer); renderControl(); }
 }
 let ws;
 function connect(){
@@ -205,15 +260,15 @@ function connect(){
   ws.onclose = () => setTimeout(connect, 1500);
 }
 async function startSolve(path){
-  for(const k in live) delete live[k];
-  el("live-cards").innerHTML=""; el("log").innerHTML="";
+  for(const k in solved) delete solved[k];
+  el("control").innerHTML=""; el("log").innerHTML="";
   document.querySelector('nav button[data-tab="solve"]').click();
   const j = await jpost("/api/solve", {
     path, budget: parseFloat(el("budget").value), per_challenge: parseFloat(el("perchal").value),
     parallel: parseInt(el("parallel").value), max_agents: parseInt(el("maxagents").value),
     submit: el("submit").checked });
   if(j.error){ alert(j.error); return; }
-  el("run-pill").textContent="running"; el("run-pill").className="pill ok"; connect();
+  el("run-pill").textContent="running"; el("run-pill").className="pill ok"; connect(); startControlPoll();
 }
 el("start").onclick = () => startSolve(el("path").value);
 el("stop").onclick = () => jpost("/api/stop");
@@ -274,7 +329,14 @@ async function loadTools(){
 el("tools-refresh").onclick = loadTools;
 
 // ---- boot ----
-refreshStatus(); setInterval(refreshStatus, 5000); connect();
+async function boot(){
+  await refreshStatus();
+  setInterval(refreshStatus, 5000);
+  connect();
+  const s = await jget("/api/status");
+  if(s.running) startControlPoll(); else renderControl();
+}
+boot();
 </script>
 </body>
 </html>

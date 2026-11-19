@@ -251,3 +251,50 @@ def test_web_fetch_bad_scheme_and_search_error_are_strings():
     import asyncio
     from flaghuntx.runtime.research import web_fetch
     assert "blocked" in asyncio.run(web_fetch("notaurl"))
+
+
+# ---- live control ----
+def test_controller_pause_and_registry():
+    import asyncio
+    from flaghuntx.agents.control import Controller
+
+    async def go():
+        c = Controller()
+        assert c.paused is False
+        c.set_paused(True)
+        assert c.paused is True
+        # wait_if_paused blocks until resumed
+        waiter = asyncio.create_task(c.wait_if_paused())
+        await asyncio.sleep(0.05)
+        assert not waiter.done()
+        c.set_paused(False)
+        await asyncio.wait_for(waiter, 1)
+        # unknown challenge actions are safe
+        assert c.stop_challenge("nope") is False
+        assert c.add_agent("nope") == "no such challenge"
+        assert await c.hint("nope", "x") is False
+    asyncio.run(go())
+
+
+def test_controller_hint_posts_to_blackboard(tmp_path):
+    import asyncio
+    from flaghuntx.agents.control import Controller
+    from flaghuntx.agents.blackboard import Blackboard
+
+    class FakeSolver:
+        def __init__(self):
+            self.ch = type("C", (), {"name": "demo"})()
+            self.board = Blackboard(tmp_path / "n.md")
+        async def add_hint(self, text):
+            await self.board.append("director", text)
+        def snapshot(self):
+            return {"name": "demo", "agents": []}
+
+    async def go():
+        c = Controller()
+        s = FakeSolver()
+        c.register(s)
+        assert "demo" in {x["name"] for x in c.snapshot()["challenges"]}
+        assert await c.hint("demo", "try SSTI") is True
+        return s.board.read()
+    assert "try SSTI" in asyncio.run(go())

@@ -74,16 +74,23 @@ cp config.example.toml config.toml
 
 ## Usage — everything runs from the web dashboard
 
-Launch the dashboard (this is the only command you need):
+There is no CLI workflow. The one command just launches the dashboard (Docker does this for
+you):
 
 ```bash
-flaghuntx          # opens http://127.0.0.1:8000  (same as: flaghuntx serve)
+flaghuntx          # or: python -m flaghuntx   → http://localhost:8000
 ```
 
 From the browser you can:
 
 - **Solve** — start a run over a folder with all options (budget, per-challenge cap,
   parallelism, max agents, CTFd submit) and watch agents, spend and flags live.
+- **Control agents live** — while a run is active, each challenge shows its agents. You can:
+  - **⏸ Pause / Resume** the whole run (agents stop before their next model call — no spend
+    while paused),
+  - **+ agent** to reinforce a challenge on demand,
+  - **stop** a single agent or **stop challenge** to cancel all of its agents,
+  - send a **hint** to a challenge's team (posted to their shared notes, which agents read).
 - **Challenges** — browse what's on disk (auto-refreshes), see which are solved, and
   solve the selected path.
 - **Runs** — review past runs and their flags/cost from the SQLite history.
@@ -105,9 +112,6 @@ scripts/install_cron.sh  # adds: * * * * * .../scripts/fetch_cron.sh
 
 `fetch_cron.sh` locks against overlapping runs, skips files already downloaded, and logs
 to `runs/fetch.log`. You can still run it by hand: `python scripts/ctfd_fetch.py`.
-
-The CLI subcommands (`flaghuntx solve`, `doctor`, `serve`) remain available as a fallback,
-but the dashboard is the intended interface.
 
 ## Challenge format
 

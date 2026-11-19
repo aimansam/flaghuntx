@@ -25,8 +25,8 @@ Dashboard (serve) ─────┘                        │
 ## Modules
 
 | File | Responsibility |
-Top level: `config.py` (settings from `.env` + `config.toml`), `cli.py` (launches the
-dashboard by default; `solve`/`doctor`/`serve` remain as a fallback), `run.py` (wires a run;
+Top level: `config.py` (settings from `.env` + `config.toml`), `cli.py` (just launches the web
+dashboard — `flaghuntx` / `python -m flaghuntx`; no CLI workflow), `run.py` (wires a run;
 `SubmitManager` with flag validation + attempt cap).
 
 Each subpackage re-exports its public names from its `__init__.py`, so callers import from the
@@ -35,11 +35,11 @@ package root (e.g. `from flaghuntx.agents import Agent, Orchestrator`).
 | Subpackage | Modules | Responsibility |
 |---|---|---|
 | `llm/` | `client.py`, `cost.py` | DeepSeek client (retries, thinking toggle); `Usage`, peak/off-peak pricing, `Ledger` (parent chaining) + `BudgetExceeded`. |
-| `agents/` | `loop.py`, `orchestrator.py`, `triage.py`, `tools.py`, `blackboard.py`, `prompts/` | ReAct loop (flag detection, compaction, error limit); `ChallengeSolver` + `Orchestrator`; triage; tool schemas + dispatch; shared `notes.md`; cacheable per-category system prompts. |
+| `agents/` | `loop.py`, `orchestrator.py`, `triage.py`, `tools.py`, `blackboard.py`, `control.py`, `prompts/` | ReAct loop (flag detection, compaction, error limit, pause gating); `ChallengeSolver` + `Orchestrator`; triage; tool schemas + dispatch; shared `notes.md`; `Controller` for live pause/stop/add-agent/hint; cacheable per-category system prompts. |
 | `runtime/` | `runner.py`, `environment.py`, `research.py` | Host command runner (process group, timeout+kill, truncation + spill, denylist); CTF-tool detection; read-only `web_search`/`web_fetch` with SSRF guard. |
 | `challenges/` | `model.py`, `flags.py`, `ctfd.py` | Challenge model + discovery + staging; flag regex detection/validation; CTFd API client (list/download/submit, `fetch_to_dir`). |
 | `infra/` | `events.py`, `store.py` | In-process pub/sub `EventBus`; SQLite persistence of runs, results, events. |
-| `web/` | `app.py`, `static/` | FastAPI dashboard (primary interface): status, doctor, challenges, runs, solve/stop, WebSocket stream. |
+| `web/` | `app.py`, `static/` | FastAPI dashboard (the only interface): status, doctor, challenges, runs, solve/stop, WebSocket stream, and live control (`/api/run`, `/api/pause`, `/api/challenge/{name}/{stop,add_agent,hint}`, `/api/challenge/{name}/agent/{agent}/stop`). |
 
 Standalone: `scripts/ctfd_fetch.py` + `scripts/fetch_cron.sh` + `scripts/fetch_loop.sh` —
 CTFd fetch run by cron (or the compose `fetcher` service) every minute, not AI/UI driven.

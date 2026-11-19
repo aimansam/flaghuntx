@@ -28,6 +28,7 @@ class RunState:
         self.task: asyncio.Task | None = None
         self.summary: dict | None = None
         self.path: str = ""
+        self.controller = None  # agents.control.Controller while a run is active
 
     @property
     def running(self) -> bool:
@@ -104,15 +105,18 @@ def create_app(settings: Settings) -> FastAPI:
             settings.budget.per_challenge = float(payload["per_challenge"])
         submit = bool(payload.get("submit", False))
 
+        from ..agents.control import Controller
         bus = EventBus()
+        ctrl = Controller()
         state.bus = bus
+        state.controller = ctrl
         state.summary = None
         state.path = str(path)
         from ..run import solve_path
 
         async def go():
             try:
-                state.summary = await solve_path(path, settings, submit=submit, bus=bus)
+                state.summary = await solve_path(path, settings, submit=submit, bus=bus, control=ctrl)
             except asyncio.CancelledError:
                 bus.emit("run_cancelled")
             except Exception as e:  # noqa: BLE001
@@ -120,6 +124,51 @@ def create_app(settings: Settings) -> FastAPI:
 
         state.task = asyncio.create_task(go())
         return {"started": True, "path": str(path), "submit": submit}
+
+    # --- live run + agent control -------------------------------------------
+    @app.get("/api/run")
+    async def run_live():
+        if not state.controller:
+            return {"active": False, "paused": False, "challenges": []}
+        snap = state.controller.snapshot()
+        return {"active": state.running, **snap}
+
+    @app.post("/api/pause")
+    async def pause(payload: dict | None = None):
+        if not state.controller:
+            return {"error": "no active run"}
+        paused = True if payload is None else bool(payload.get("paused", True))
+        state.controller.set_paused(paused)
+        if state.bus:
+            state.bus.emit("paused" if paused else "resumed")
+        return {"paused": state.controller.paused}
+
+    @app.post("/api/challenge/{name}/stop")
+    async def stop_challenge(name: str):
+        if not state.controller:
+            return {"error": "no active run"}
+        return {"ok": state.controller.stop_challenge(name)}
+
+    @app.post("/api/challenge/{name}/add_agent")
+    async def add_agent(name: str):
+        if not state.controller:
+            return {"error": "no active run"}
+        return {"result": state.controller.add_agent(name)}
+
+    @app.post("/api/challenge/{name}/hint")
+    async def hint(name: str, payload: dict):
+        if not state.controller:
+            return {"error": "no active run"}
+        text = (payload or {}).get("text", "").strip()
+        if not text:
+            return {"error": "empty hint"}
+        return {"ok": await state.controller.hint(name, text)}
+
+    @app.post("/api/challenge/{name}/agent/{agent}/stop")
+    async def stop_agent(name: str, agent: str):
+        if not state.controller:
+            return {"error": "no active run"}
+        return {"ok": state.controller.stop_agent(name, agent)}
 
     @app.post("/api/stop")
     async def stop():

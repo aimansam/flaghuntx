@@ -56,7 +56,7 @@ class SubmitManager:
 
 
 async def solve_path(path: Path, settings: Settings, submit: bool = False,
-                     console=None, bus: EventBus | None = None) -> dict:
+                     console=None, bus: EventBus | None = None, control=None) -> dict:
     challenges = discover(path)
     if not challenges:
         raise SystemExit(f"no challenges found under {path}")
@@ -75,7 +75,7 @@ async def solve_path(path: Path, settings: Settings, submit: bool = False,
     consumer = asyncio.create_task(store.consume(run_id, bus))
     printer = asyncio.create_task(console(bus)) if console else None
 
-    orch = Orchestrator(settings, llm, bus, run_dir, submitter)
+    orch = Orchestrator(settings, llm, bus, run_dir, submitter, controller=control)
     try:
         results = await orch.run(challenges, already_solved=already)
     finally:

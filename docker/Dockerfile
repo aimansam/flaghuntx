@@ -41,4 +41,4 @@ RUN chmod +x scripts/*.sh 2>/dev/null || true
 EXPOSE 8000
 
 # Default: the dashboard. The fetcher service overrides the command in compose.
-CMD ["flaghuntx", "serve", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["flaghuntx"]

@@ -33,7 +33,7 @@ class StopSolving(Exception):
 class Agent:
     def __init__(self, name: str, category: str, challenge, angle: str,
                  llm: LLM, settings: Settings, runner: Runner, board: Blackboard,
-                 detector: FlagDetector, ledger: Ledger, bus: EventBus, on_flag):
+                 detector: FlagDetector, ledger: Ledger, bus: EventBus, on_flag, controller=None):
         self.name = name
         self.category = category
         self.challenge = challenge
@@ -45,6 +45,7 @@ class Agent:
         self.ledger = ledger
         self.bus = bus
         self.on_flag = on_flag  # async (flag, agent) -> bool accepted
+        self.controller = controller
         self.messages: list[dict] = [
             {"role": "system", "content": system_prompt(category)},
             {"role": "user", "content": challenge_user_prompt(challenge, angle)},
@@ -70,6 +71,8 @@ class Agent:
         errors = 0
         try:
             while self.steps < self.settings.team.max_steps:
+                if self.controller:
+                    await self.controller.wait_if_paused()  # dashboard pause (cancellable)
                 self.steps += 1
                 try:
                     await self._maybe_compact()
