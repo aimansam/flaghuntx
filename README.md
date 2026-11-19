@@ -53,25 +53,42 @@ cp .env.example .env            # add DEEPSEEK_API_KEY (and CTFD_* if using CTFd
 cp config.example.toml config.toml
 ```
 
-## Usage
+## Usage — everything runs from the web dashboard
+
+Launch the dashboard (this is the only command you need):
 
 ```bash
-# Solve a folder of challenges, 4 at a time, $2 total budget
-flaghuntx solve challenges/ --parallel 4 --budget 2.00
-
-# One challenge, verbose
-flaghuntx solve challenges/web/login -v
-
-# Fetch from CTFd, then solve and auto-submit
-python scripts/ctfd_fetch.py --out challenges
-flaghuntx solve challenges/ --submit
-
-# Live dashboard
-flaghuntx serve      # http://127.0.0.1:8000
+flaghuntx          # opens http://127.0.0.1:8000  (same as: flaghuntx serve)
 ```
+
+From the browser you can:
+
+- **Solve** — start a run over a folder with all options (budget, per-challenge cap,
+  parallelism, max agents, CTFd submit) and watch agents, spend and flags live.
+- **Challenges** — browse what's on disk (auto-refreshes), see which are solved, and
+  solve the selected path.
+- **Runs** — review past runs and their flags/cost from the SQLite history.
+- **Tools** — see which CTF tools are installed, with install hints.
 
 Each run writes `runs/<timestamp>/summary.json` plus per-agent working directories and
 shared `notes.md` files you can inspect afterwards.
+
+### Fetching from CTFd (cron, not the UI)
+
+Fetching is a plain script on a cron timer — no AI, no button. It downloads newly
+released challenges into `challenges/` every minute so the dashboard always shows the
+latest. Install the job once:
+
+```bash
+cp .env.example .env     # set CTFD_URL and CTFD_TOKEN
+scripts/install_cron.sh  # adds: * * * * * .../scripts/fetch_cron.sh
+```
+
+`fetch_cron.sh` locks against overlapping runs, skips files already downloaded, and logs
+to `runs/fetch.log`. You can still run it by hand: `python scripts/ctfd_fetch.py`.
+
+The CLI subcommands (`flaghuntx solve`, `doctor`, `serve`) remain available as a fallback,
+but the dashboard is the intended interface.
 
 ## Challenge format
 

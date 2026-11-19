@@ -11,7 +11,15 @@ import typer
 from .config import load_settings
 from .environment import detect, missing_report
 
-app = typer.Typer(add_completion=False, help="Cost-efficient multi-agent CTF solver (DeepSeek).")
+app = typer.Typer(add_completion=False, invoke_without_command=True,
+                  help="Cost-efficient multi-agent CTF solver (DeepSeek). Run with no command to open the dashboard.")
+
+
+@app.callback()
+def _default(ctx: typer.Context):
+    """With no subcommand, launch the web dashboard (the primary interface)."""
+    if ctx.invoked_subcommand is None:
+        _serve_impl()
 
 
 def _setup_logging(verbose: bool) -> None:
@@ -104,6 +112,14 @@ def doctor():
         typer.echo("  pip:  pip install pwntools pycryptodome z3-solver sympy gmpy2 requests pillow volatility3")
 
 
+def _serve_impl(config: Path = Path("config.toml"), host: str = "127.0.0.1", port: int = 8000):
+    import uvicorn
+    from .web.app import create_app
+    settings = load_settings(config)
+    typer.secho(f"FlagHuntX dashboard → http://{host}:{port}", fg="green", bold=True)
+    uvicorn.run(create_app(settings), host=host, port=port)
+
+
 @app.command()
 def serve(
     config: Path = typer.Option("config.toml"),
@@ -111,10 +127,7 @@ def serve(
     port: int = typer.Option(8000),
 ):
     """Start the web dashboard."""
-    import uvicorn
-    from .web.app import create_app
-    settings = load_settings(config)
-    uvicorn.run(create_app(settings), host=host, port=port)
+    _serve_impl(config, host, port)
 
 
 if __name__ == "__main__":

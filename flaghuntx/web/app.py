@@ -1,6 +1,6 @@
-"""Dashboard: start a run, stream live events over WebSocket, show flags and spend.
-
-Single global run at a time (keeps it simple). Static page in web/static/index.html.
+"""Dashboard: the primary interface. Everything FlagHuntX can do is driven from here —
+fetch challenges from CTFd, browse them, run solves with all options, check tooling,
+and review past runs. One run at a time to keep it simple.
 """
 from __future__ import annotations
 
@@ -13,8 +13,11 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from ..challenge import discover
 from ..config import Settings
+from ..environment import detect, missing_report
 from ..events import EventBus
+from ..store import Store
 
 STATIC = Path(__file__).parent / "static"
 
@@ -24,6 +27,7 @@ class RunState:
         self.bus: EventBus | None = None
         self.task: asyncio.Task | None = None
         self.summary: dict | None = None
+        self.path: str = ""
 
     @property
     def running(self) -> bool:
@@ -33,6 +37,7 @@ class RunState:
 def create_app(settings: Settings) -> FastAPI:
     app = FastAPI(title="FlagHuntX")
     state = RunState()
+    store = Store(settings.db_path)
 
     @app.get("/")
     async def index():
@@ -40,33 +45,81 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/status")
     async def status():
-        return {"running": state.running, "summary": state.summary,
-                "budget": settings.budget.model_dump()}
+        return {
+            "running": state.running,
+            "running_path": state.path if state.running else "",
+            "summary": state.summary,
+            "budget": settings.budget.model_dump(),
+            "team": settings.team.model_dump(),
+            "concurrency": settings.concurrency.model_dump(),
+            "has_api_key": bool(settings.deepseek_api_key),
+            "has_ctfd": bool(settings.ctfd_url and settings.ctfd_token),
+            "ctfd_url": settings.ctfd_url,
+            "models": {k: v.model_dump() for k, v in
+                       {"triage": settings.models.triage, "solver": settings.models.solver,
+                        "planner": settings.models.planner, "compact": settings.models.compact}.items()},
+        }
+
+    @app.get("/api/doctor")
+    async def doctor():
+        env = detect()
+        return {"cli": env["cli"], "py": env["py"],
+                "missing": [{"name": n, "pkg": p} for n, p in missing_report()]}
+
+    @app.get("/api/challenges")
+    async def challenges(path: str = "challenges"):
+        p = Path(path)
+        if not p.exists():
+            return {"error": f"path not found: {path}", "challenges": []}
+        try:
+            found = discover(p)
+        except Exception as e:  # noqa: BLE001
+            return {"error": str(e), "challenges": []}
+        solved = store.solved_flags()
+        metas = list(p.rglob("challenge.json"))
+        last_fetch = max((m.stat().st_mtime for m in metas), default=0)
+        return {"path": str(p), "last_fetch": last_fetch, "challenges": [
+            {"name": c.name, "category": c.category, "points": c.points,
+             "connection": c.connection, "files": [f.name for f in c.files],
+             "solved": c.name in solved, "dir": str(c.path)}
+            for c in found]}
 
     @app.post("/api/solve")
     async def solve(payload: dict):
         if state.running:
             return {"error": "a run is already in progress"}
+        if not settings.deepseek_api_key:
+            return {"error": "DEEPSEEK_API_KEY not set (put it in .env and restart)"}
         path = Path(payload.get("path", "challenges"))
         if not path.exists():
             return {"error": f"path not found: {path}"}
-        submit = bool(payload.get("submit", False))
+        # Apply per-run options onto settings (one run at a time, so this is safe).
+        if payload.get("parallel"):
+            settings.concurrency.challenges = int(payload["parallel"])
+        if payload.get("max_agents"):
+            settings.team.max_agents = int(payload["max_agents"])
         if payload.get("budget"):
             settings.budget.per_run = float(payload["budget"])
-        from ..run import solve_path
+        if payload.get("per_challenge"):
+            settings.budget.per_challenge = float(payload["per_challenge"])
+        submit = bool(payload.get("submit", False))
 
-        # solve_path builds its own bus; to stream we build one here and inject via closure.
         bus = EventBus()
         state.bus = bus
         state.summary = None
-
+        state.path = str(path)
         from ..run import solve_path
 
         async def go():
-            state.summary = await solve_path(path, settings, submit=submit, bus=bus)
+            try:
+                state.summary = await solve_path(path, settings, submit=submit, bus=bus)
+            except asyncio.CancelledError:
+                bus.emit("run_cancelled")
+            except Exception as e:  # noqa: BLE001
+                bus.emit("run_error", error=str(e))
 
         state.task = asyncio.create_task(go())
-        return {"started": True, "path": str(path)}
+        return {"started": True, "path": str(path), "submit": submit}
 
     @app.post("/api/stop")
     async def stop():
@@ -74,6 +127,14 @@ def create_app(settings: Settings) -> FastAPI:
             state.task.cancel()
             return {"stopped": True}
         return {"stopped": False}
+
+    @app.get("/api/runs")
+    async def runs(limit: int = 50):
+        return {"runs": store.list_runs(limit)}
+
+    @app.get("/api/runs/{run_id}")
+    async def run_detail(run_id: str):
+        return store.run_detail(run_id)
 
     @app.websocket("/ws")
     async def ws(sock: WebSocket):

@@ -44,6 +44,27 @@ class Store:
         rows = self.db.execute("SELECT challenge, flag FROM results WHERE status='solved'").fetchall()
         return {c: f for c, f in rows}
 
+    def list_runs(self, limit: int = 50) -> list[dict]:
+        rows = self.db.execute(
+            "SELECT r.id, r.started, r.args, "
+            "  (SELECT COUNT(*) FROM results x WHERE x.run_id=r.id) total, "
+            "  (SELECT COUNT(*) FROM results x WHERE x.run_id=r.id AND x.status='solved') solved, "
+            "  (SELECT COALESCE(SUM(usd),0) FROM results x WHERE x.run_id=r.id) usd "
+            "FROM runs r ORDER BY r.started DESC LIMIT ?", (limit,)).fetchall()
+        return [{"id": i, "started": s, "args": json.loads(a or "{}"),
+                 "total": t, "solved": sv, "usd": round(u, 4)}
+                for i, s, a, t, sv, u in rows]
+
+    def run_detail(self, run_id: str) -> dict:
+        rows = self.db.execute(
+            "SELECT challenge, category, status, flag, usd, hit, miss, out, agents, seconds "
+            "FROM results WHERE run_id=? ORDER BY status, challenge", (run_id,)).fetchall()
+        cols = ["challenge", "category", "status", "flag", "usd", "hit", "miss", "out", "agents", "seconds"]
+        results = [dict(zip(cols, r)) for r in rows]
+        return {"run_id": run_id, "results": results,
+                "solved": sum(1 for r in results if r["status"] == "solved"),
+                "total": len(results), "usd": round(sum(r["usd"] for r in results), 4)}
+
     async def consume(self, run_id: str, bus: EventBus) -> None:
         q = bus.subscribe()
         try:

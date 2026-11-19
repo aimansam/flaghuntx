@@ -43,8 +43,9 @@ Dashboard (serve) ─────┘                        │
 | `run.py` | Wires a run; `SubmitManager` (validation + attempt cap). |
 | `store.py` | SQLite persistence of runs, results, events. |
 | `events.py` | In-process pub/sub `EventBus`. |
-| `web/app.py` + `web/static/` | FastAPI dashboard with a WebSocket event stream. |
-| `cli.py` | `solve`, `doctor`, `serve`. |
+| `web/app.py` + `web/static/` | FastAPI dashboard (primary interface): status, doctor, challenges, runs, solve/stop, WebSocket event stream. |
+| `cli.py` | Launches the dashboard by default; `solve`/`doctor`/`serve` remain as a fallback. |
+| `scripts/ctfd_fetch.py` + `scripts/fetch_cron.sh` | Standalone CTFd fetch, run by cron every minute (not AI/UI driven). |
 
 ## Key flows
 
