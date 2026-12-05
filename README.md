@@ -18,7 +18,7 @@ starts small and only escalates when needed, and enforces hard budgets.
 - **Cost controls**: prefix-cache-friendly prompts, tiered thinking, output truncation,
   history compaction, and per-challenge / per-run budget caps.
 - **Inputs**: a local folder, a single challenge, or CTFd (via `scripts/ctfd_fetch.py`).
-- **Live web dashboard** showing agent activity, spend, cache ratio and flags.
+- **Live web dashboard** (React) showing agent activity, spend, cache ratio and flags.
 - **Optional auto-submit** to CTFd, with a wrong-answer cap.
 
 ## How it saves money
@@ -166,6 +166,11 @@ point — verify them against the
 pip install -e '.[dev]'
 pytest
 ```
+
+The dashboard is a single React app in [`flaghuntx/web/static/index.html`](flaghuntx/web/static/index.html).
+There is **no build step** — React, ReactDOM and Babel are vendored in
+`flaghuntx/web/static/vendor/` and the JSX is transpiled in the browser, so the UI works
+offline inside the container. Edit the file and reload.
 
 ## License
 

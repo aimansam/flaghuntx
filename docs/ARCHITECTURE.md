@@ -1,11 +1,10 @@
 # Architecture
 
 ```
-CLI (flaghuntx solve) ─┐
-                       ├─► run.solve_path ─► Orchestrator
-Dashboard (serve) ─────┘                        │
-                                                │ asyncio.Semaphore(challenges)
-                                   per challenge ▼
+Dashboard (React, web-only) ─► web.app ─► run.solve_path ─► Orchestrator
+                                                                    │
+                                                                    │ asyncio.Semaphore(challenges)
+                                            per challenge ▼
                              ┌──────────────────────────────┐
                              │ ChallengeSolver               │
                              │  • triage (recon + 1 call)    │
@@ -39,7 +38,7 @@ package root (e.g. `from flaghuntx.agents import Agent, Orchestrator`).
 | `runtime/` | `runner.py`, `environment.py`, `research.py` | Host command runner (process group, timeout+kill, truncation + spill, denylist); CTF-tool detection; read-only `web_search`/`web_fetch` with SSRF guard. |
 | `challenges/` | `model.py`, `flags.py`, `ctfd.py` | Challenge model + discovery + staging; flag regex detection/validation; CTFd API client (list/download/submit, `fetch_to_dir`). |
 | `infra/` | `events.py`, `store.py` | In-process pub/sub `EventBus`; SQLite persistence of runs, results, events. |
-| `web/` | `app.py`, `static/` | FastAPI dashboard (the only interface): status, doctor, challenges, runs, solve/stop, WebSocket stream, and live control (`/api/run`, `/api/pause`, `/api/challenge/{name}/{stop,add_agent,hint}`, `/api/challenge/{name}/agent/{agent}/stop`). |
+| `web/` | `app.py`, `static/` | FastAPI backend (the only interface): status, doctor, challenges, runs, solve/stop, WebSocket stream, and live control (`/api/run`, `/api/pause`, `/api/challenge/{name}/{stop,add_agent,hint}`, `/api/challenge/{name}/agent/{agent}/stop`). The UI is a single-file **React** SPA (`static/index.html`) with React/ReactDOM/Babel vendored in `static/vendor/` — JSX is transpiled in-browser, so there is **no build step** and it works offline in the container. |
 
 Standalone: `scripts/ctfd_fetch.py` + `scripts/fetch_cron.sh` + `scripts/fetch_loop.sh` —
 CTFd fetch run by cron (or the compose `fetcher` service) every minute, not AI/UI driven.

@@ -5,343 +5,519 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FlagHuntX</title>
 <style>
-  :root { --bg:#0e1116; --panel:#161b22; --border:#272e3a; --fg:#e6edf3; --muted:#8b949e;
-          --green:#3fb950; --yellow:#d29922; --red:#f85149; --accent:#58a6ff; }
+  /* ---- "clean but loud" theme ----
+     One loud signature accent on a near-black canvas; display headings + mono body.
+     Swap --accent (and optionally --accent-hi) to recolour the whole UI. */
+  :root {
+    --bg:#0b0b0e; --panel:#141418; --panel2:#0f0f13; --border:#262630;
+    --fg:#f2f2f0; --muted:#8a8a94;
+    --green:#35d07f; --yellow:#f5a623; --red:#ff5151;
+    --accent:#ff2d78; --accent-hi:#ff4f91; --accent-ink:#0b0b0e;
+    --mono: ui-monospace,SFMono-Regular,Menlo,"Cascadia Code",Consolas,monospace;
+    --disp: "Arial Narrow","Helvetica Neue",system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--fg); }
-  a { color:var(--accent); }
-  header { display:flex; gap:14px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
-  h1 { font-size:16px; margin:0; letter-spacing:1px; } h1 span { color:var(--accent); }
-  nav { display:flex; gap:6px; }
-  nav button { background:transparent; border:1px solid transparent; color:var(--muted); padding:6px 12px; border-radius:6px; cursor:pointer; font:inherit; }
-  nav button.active { color:var(--fg); border-color:var(--border); background:var(--panel); }
-  .dot { margin-left:auto; display:flex; gap:16px; align-items:center; color:var(--muted); font-size:12px; }
-  .dot b { color:var(--accent); font-size:15px; }
-  .pill { padding:2px 8px; border-radius:10px; border:1px solid var(--border); font-size:11px; }
-  .pill.ok { color:var(--green); border-color:var(--green); } .pill.bad { color:var(--red); border-color:var(--red); }
-  input, button, select { font:inherit; background:var(--panel); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:6px 10px; }
-  button:hover { border-color:var(--accent); } button { cursor:pointer; }
-  button.go { background:var(--accent); color:#06101f; border:none; font-weight:bold; }
-  button.danger { color:var(--red); }
-  label { color:var(--muted); display:inline-flex; gap:6px; align-items:center; }
-  main { padding:14px 16px; }
-  .tab { display:none; } .tab.active { display:block; }
-  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
-  .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px; }
-  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+  body { margin:0; font:14px/1.6 var(--mono); background:var(--bg); color:var(--fg); -webkit-font-smoothing:antialiased; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+
+  /* header: oversized wordmark + thick accent rule */
+  header { display:flex; gap:24px; align-items:center; padding:16px 26px; border-bottom:2px solid var(--accent); flex-wrap:wrap; }
+  h1 { font-family:var(--disp); font-size:30px; font-weight:800; margin:0; letter-spacing:1px; text-transform:uppercase; line-height:1; }
+  h1 span { color:var(--accent); }
+  nav { display:flex; gap:2px; }
+  nav button { background:transparent; border:none; border-bottom:2px solid transparent; color:var(--muted);
+               padding:8px 14px; cursor:pointer; font-family:var(--disp); font-weight:800; font-size:13px;
+               letter-spacing:1.5px; text-transform:uppercase; border-radius:0; }
+  nav button:hover { color:var(--fg); }
+  nav button.active { color:var(--fg); border-bottom-color:var(--accent); }
+  .dot { margin-left:auto; display:flex; gap:24px; align-items:center; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:1px; }
+  .dot b { display:block; color:var(--fg); font-family:var(--disp); font-size:21px; font-weight:800; letter-spacing:0; text-transform:none; line-height:1.1; }
+  .pill { padding:4px 10px; border-radius:2px; border:1px solid var(--border); font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
+  .pill.ok { color:var(--accent); border-color:var(--accent); } .pill.bad { color:var(--red); border-color:var(--red); }
+
+  /* controls */
+  input, select, textarea { font:13px var(--mono); background:var(--panel2); color:var(--fg); border:1px solid var(--border); border-radius:2px; padding:7px 10px; }
+  input:focus, select:focus { outline:none; border-color:var(--accent); }
+  button { font-family:var(--disp); font-weight:800; font-size:12px; letter-spacing:1px; text-transform:uppercase;
+           background:var(--panel); color:var(--fg); border:1px solid var(--border); border-radius:2px; padding:8px 14px; cursor:pointer; }
+  button:hover { border-color:var(--accent); color:var(--accent); }
+  button.go { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  button.go:hover { background:var(--accent-hi); color:var(--accent-ink); }
+  button.danger { color:var(--red); border-color:#3a2330; }
+  button.danger:hover { color:var(--red); border-color:var(--red); }
+  button:disabled { opacity:.35; cursor:default; }
+  label { color:var(--muted); display:inline-flex; gap:7px; align-items:center; text-transform:uppercase; font-size:11px; letter-spacing:1px; }
+
+  /* layout */
+  main { padding:24px 26px; max-width:1480px; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin-bottom:18px; }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:0; padding:16px; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
   @media (max-width:820px){ .grid{ grid-template-columns:1fr; } }
-  .cardgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
-  .card { border:1px solid var(--border); border-radius:8px; padding:10px; }
-  .card.solved { border-color:var(--green); } .card.unsolved { border-color:var(--yellow); }
-  .card.running { border-color:var(--accent); }
-  .card .name { font-weight:bold; word-break:break-word; } .card .meta { color:var(--muted); font-size:12px; }
-  .badge { font-size:11px; padding:1px 6px; border-radius:10px; border:1px solid var(--border); }
-  .flag { color:var(--green); word-break:break-all; font-size:12px; margin-top:4px; }
-  #log { height:52vh; overflow:auto; } #log div { padding:1px 0; border-bottom:1px solid #1c2230; white-space:pre-wrap; word-break:break-word; }
-  .k-tool_call{color:var(--muted);} .k-flag_accepted{color:var(--green);font-weight:bold;}
+
+  /* editorial section label */
+  .sec { font-family:var(--disp); font-weight:800; text-transform:uppercase; letter-spacing:2px; font-size:12px;
+         color:var(--muted); margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+
+  /* cards: hard edges + accent spine */
+  .cardgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; }
+  .card { border:1px solid var(--border); border-left:3px solid var(--border); border-radius:0; padding:12px; background:var(--panel2); }
+  .card.solved { border-left-color:var(--green); } .card.unsolved { border-left-color:var(--yellow); }
+  .card.running { border-left-color:var(--accent); }
+  .card .name { font-weight:700; word-break:break-word; } .card .meta { color:var(--muted); font-size:12px; margin-top:4px; }
+  .badge { font-size:10px; padding:2px 7px; border-radius:2px; border:1px solid var(--border); color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
+  .flag { color:var(--green); word-break:break-all; font-size:12px; margin-top:6px; }
+
+  /* live log */
+  #log { height:52vh; overflow:auto; font-size:12.5px; } #log div { padding:3px 0; border-bottom:1px solid #1b1b22; white-space:pre-wrap; word-break:break-word; }
+  .k-tool_call{color:var(--muted);} .k-flag_accepted{color:var(--green);font-weight:700;}
   .k-triaged{color:var(--accent);} .k-escalate{color:var(--yellow);} .k-run_error,.k-run_cancelled{color:var(--red);}
-  .t { color:#4b5563; } table { width:100%; border-collapse:collapse; } td,th { text-align:left; padding:4px 8px; border-bottom:1px solid var(--border); }
-  th { color:var(--muted); font-weight:normal; } tr.clickable:hover { background:#1c2230; cursor:pointer; }
+  .t { color:#55555f; }
+
+  /* tables */
+  table { width:100%; border-collapse:collapse; } td,th { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-family:var(--disp); font-weight:800; text-transform:uppercase; letter-spacing:1px; font-size:11px; }
+  tr.clickable:hover { background:var(--panel2); cursor:pointer; }
+  tr.clickable:hover td:first-child { box-shadow:inset 3px 0 0 var(--accent); }
   .muted { color:var(--muted); } .hint { color:var(--muted); font-size:12px; }
-  code { background:#0b0e13; padding:1px 5px; border-radius:4px; }
-  .cc { border:1px solid var(--border); border-radius:8px; padding:8px; margin-bottom:10px; }
-  .cc.solved { border-color:var(--green); }
-  .cc .hd { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .cc .hd .name { font-weight:bold; }
+  pre { margin:0; white-space:pre-wrap; }
+  code { background:var(--panel2); border:1px solid var(--border); padding:1px 6px; border-radius:2px; color:var(--fg); }
+
+  /* live control board */
+  .cc { border:1px solid var(--border); border-left:3px solid var(--border); border-radius:0; padding:12px; margin-bottom:12px; background:var(--panel2); }
+  .cc.solved { border-left-color:var(--green); }
+  .cc .hd { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .cc .hd .name { font-family:var(--disp); font-weight:800; text-transform:uppercase; letter-spacing:.5px; font-size:15px; }
   .cc .hd .sp { margin-left:auto; color:var(--muted); font-size:12px; }
-  .cc button { padding:3px 8px; font-size:12px; }
-  .ag { display:flex; align-items:center; gap:8px; padding:3px 0 3px 8px; font-size:12px; border-top:1px solid #1c2230; }
-  .ag .an { color:var(--accent); } .ag .ad { color:var(--muted); }
-  .hintrow { display:flex; gap:6px; margin-top:6px; }
-  .hintrow input { flex:1; }
-  button:disabled { opacity:.4; cursor:default; }
+  .cc button { padding:4px 9px; font-size:11px; }
+  .ag { display:flex; align-items:center; gap:10px; padding:6px 0 6px 10px; font-size:12px; border-top:1px solid #1b1b22; margin-top:6px; }
+  .ag .an { color:var(--accent); font-weight:700; } .ag .ad { color:var(--muted); }
+  .hintrow { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .hintrow input { flex:1; min-width:140px; }
 </style>
 </head>
 <body>
-<header>
-  <h1>FLAG<span>HUNT</span>X</h1>
-  <nav>
-    <button data-tab="solve" class="active">Solve</button>
-    <button data-tab="challenges">Challenges</button>
-    <button data-tab="runs">Runs</button>
-    <button data-tab="tools">Tools</button>
-  </nav>
-  <div class="dot">
-    <span id="api-pill" class="pill">api</span>
-    <span>solved <b id="s-solved">0</b></span>
-    <span>spend <b id="s-usd">$0.00</b></span>
-    <span>cache <b id="s-cache">0%</b></span>
-    <span id="run-pill" class="pill">idle</span>
-  </div>
-</header>
-<main>
+<div id="root"></div>
 
-<!-- SOLVE -->
-<section class="tab active" id="tab-solve">
-  <div class="row">
-    <label>path <input id="path" value="challenges" size="18"></label>
-    <label>run $ <input id="budget" value="2.00" size="5"></label>
-    <label>per-chal $ <input id="perchal" value="0.50" size="5"></label>
-    <label>parallel <input id="parallel" value="4" size="3"></label>
-    <label>max agents <input id="maxagents" value="3" size="3"></label>
-    <label><input type="checkbox" id="submit"> submit to CTFd</label>
-    <button class="go" id="start">▶ Solve</button>
-    <button id="pause">⏸ Pause</button>
-    <button class="danger" id="stop">■ Stop run</button>
-  </div>
-  <div class="grid">
-    <div class="panel"><div class="muted" style="margin-bottom:6px">Agents (live control)</div><div id="control"></div></div>
-    <div class="panel"><div class="muted" style="margin-bottom:6px">Live log</div><div id="log"></div></div>
-  </div>
-</section>
+<script src="/static/vendor/react.production.min.js"></script>
+<script src="/static/vendor/react-dom.production.min.js"></script>
+<script src="/static/vendor/babel.min.js"></script>
 
-<!-- CHALLENGES -->
-<section class="tab" id="tab-challenges">
-  <div class="row">
-    <label>path <input id="ch-path" value="challenges" size="18"></label>
-    <button id="ch-refresh">↻ Refresh</button>
-    <label><input type="checkbox" id="ch-auto" checked> auto every 15s</label>
-    <span class="hint" id="ch-fetchinfo"></span>
-  </div>
-  <p class="hint">Challenges are fetched by a cron script (<code>scripts/fetch_cron.sh</code>, every minute), not from here.
-     This view shows what's on disk. Click <b>Solve selected path</b> to run the solver over this folder.</p>
-  <div class="row"><button class="go" id="ch-solve">▶ Solve this path</button></div>
-  <div class="panel"><div class="cardgrid" id="ch-cards"></div></div>
-</section>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useCallback } = React;
 
-<!-- RUNS -->
-<section class="tab" id="tab-runs">
-  <div class="row"><button id="runs-refresh">↻ Refresh</button></div>
-  <div class="grid">
-    <div class="panel"><div class="muted" style="margin-bottom:6px">Past runs</div>
-      <table><thead><tr><th>when</th><th>path</th><th>solved</th><th>$</th></tr></thead><tbody id="runs-body"></tbody></table>
-    </div>
-    <div class="panel"><div class="muted" style="margin-bottom:6px">Run detail</div><div id="run-detail" class="hint">Select a run.</div></div>
-  </div>
-</section>
+// ---- helpers ----
+const fmtTime = ts => new Date(ts * 1000).toLocaleTimeString();
+const fmtAgo = ts => { if (!ts) return "never"; const s = Math.round(Date.now() / 1000 - ts);
+  return s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + "m ago" : Math.round(s / 3600) + "h ago"; };
+const jget = async u => (await fetch(u)).json();
+const jpost = async (u, b) => (await fetch(u, { method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(b || {}) })).json();
 
-<!-- TOOLS -->
-<section class="tab" id="tab-tools">
-  <div class="row"><button id="tools-refresh">↻ Refresh</button></div>
-  <div class="grid">
-    <div class="panel"><div class="muted" style="margin-bottom:6px">CLI tools</div><div id="cli-tools"></div></div>
-    <div class="panel"><div class="muted" style="margin-bottom:6px">Python libs</div><div id="py-tools"></div></div>
-  </div>
-  <div class="panel" style="margin-top:12px"><div class="muted">Install hints</div><pre id="install-hints" class="hint"></pre></div>
-</section>
-
-</main>
-<script>
-const el = id => document.getElementById(id);
-const fmtTime = ts => new Date(ts*1000).toLocaleTimeString();
-const fmtAgo = ts => { if(!ts) return "never"; const s=Math.round(Date.now()/1000-ts);
-  return s<60?s+"s ago":s<3600?Math.round(s/60)+"m ago":Math.round(s/3600)+"h ago"; };
-async function jget(u){ return (await fetch(u)).json(); }
-async function jpost(u,b){ return (await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})})).json(); }
-
-// ---- tabs ----
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
-  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
-  b.classList.add("active"); el("tab-"+b.dataset.tab).classList.add("active");
-  if(b.dataset.tab==="challenges") loadChallenges();
-  if(b.dataset.tab==="runs") loadRuns();
-  if(b.dataset.tab==="tools") loadTools();
-});
-
-// ---- status ----
-async function refreshStatus(){
-  const s = await jget("/api/status");
-  const api = el("api-pill");
-  api.textContent = s.has_api_key ? "api ✓" : "api key missing";
-  api.className = "pill " + (s.has_api_key ? "ok" : "bad");
-  const rp = el("run-pill");
-  rp.textContent = s.running ? ("running "+(s.running_path||"")) : "idle";
-  rp.className = "pill " + (s.running ? "ok" : "");
-  if(s.budget){ el("budget").value = s.budget.per_run; el("perchal").value = s.budget.per_challenge; }
-  if(s.team) el("maxagents").value = s.team.max_agents;
-  if(s.concurrency) el("parallel").value = s.concurrency.challenges;
-  if(s.summary){ setStats(s.summary.solved, s.summary.usd, s.summary.cache_ratio); }
-}
-function setStats(solved,usd,cache){
-  if(solved!=null) el("s-solved").textContent = solved;
-  if(usd!=null) el("s-usd").textContent = "$"+(+usd).toFixed(2);
-  if(cache!=null) el("s-cache").textContent = Math.round((+cache)*100)+"%";
-}
-
-// ---- live solve + agent control ----
-const solved = {};  // challenge -> flag (sticky, since finished challenges leave the live snapshot)
-function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-
-async function renderControl(){
-  const r = await jget("/api/run");
-  el("pause").textContent = r.paused ? "▶ Resume" : "⏸ Pause";
-  const box = el("control");
-  const chals = r.challenges || [];
-  if(!r.active && !chals.length){
-    box.innerHTML = '<div class="hint">No active run. Start one above, then control agents here live.</div>';
-    return;
+// Human-readable text for a live event (same vocabulary as the server emits).
+function eventText(ev) {
+  switch (ev.kind) {
+    case "challenge_start": return `▶ ${ev.challenge}`;
+    case "triaged": return `🔎 ${ev.challenge}: ${ev.category} — ${(ev.hypotheses || []).join("; ")}`;
+    case "escalate": return `➕ ${ev.challenge}: ${ev.agents} agents`;
+    case "tool_call": return `⚙ ${ev.agent} ${ev.tool} ${(ev.args || "").slice(0, 80)}`;
+    case "flag_accepted": return `🚩 ${ev.challenge}: ${ev.flag}`;
+    case "submit_result": return `📤 ${ev.challenge}: ${ev.status}`;
+    case "challenge_done": return `■ ${ev.challenge}: ${ev.status} ($${(ev.usd || 0).toFixed(3)})`;
+    case "run_complete": return `✔ complete: ${ev.solved}/${ev.total}  $${(ev.usd || 0).toFixed(3)}`;
+    case "run_error": return `✖ error: ${ev.error}`;
+    case "run_cancelled": return `✖ cancelled`;
+    case "paused": return `⏸ paused${ev.interrupted ? ` — interrupted ${ev.interrupted} running command(s)` : ""}`;
+    case "resumed": return `▶ resumed`;
+    case "hint": return `💡 ${ev.challenge}: ${ev.text}`;
+    case "agent_stopped": return `⏹ ${ev.agent} stopped`;
+    case "challenge_stopped": return `⏹ ${ev.challenge} stopped`;
+    case "skip": return `⏭ ${ev.challenge}: ${ev.reason}`;
+    default: return null;
   }
-  box.innerHTML = chals.map(c => {
-    const flag = c.flag || solved[c.name];
-    if(c.flag) solved[c.name] = c.flag;
-    const n = encodeURIComponent(c.name);
-    const agents = (c.agents||[]).map(a => `
-      <div class="ag"><span class="an">${esc(a.name)}</span>
-        <span class="ad">${a.running ? "step "+a.steps : "stopped"}</span>
-        ${a.running ? `<button data-stopag="${n}|${encodeURIComponent(a.name)}">stop</button>` : ""}</div>`).join("");
-    return `<div class="cc ${flag?'solved':''}">
-      <div class="hd"><span class="name">${esc(c.name)}</span>
-        <span class="badge">${esc(c.category||'?')}</span>
-        <span class="sp">$${(c.usd||0).toFixed(3)} left $${(c.remaining||0).toFixed(3)}</span></div>
-      ${flag?`<div class="flag">🚩 ${esc(flag)}</div>`:""}
-      ${agents}
-      <div class="hintrow">
-        <button data-add="${n}">+ agent</button>
-        <button class="danger" data-stopch="${n}">stop challenge</button>
-        <input placeholder="hint to team…" data-hint="${n}">
+}
+
+// ======================================================================
+// Header
+// ======================================================================
+function Header({ tab, setTab, status, stats }) {
+  const tabs = ["solve", "challenges", "runs", "tools"];
+  return (
+    <header>
+      <h1>FLAG<span>HUNT</span>X</h1>
+      <nav>
+        {tabs.map(t => (
+          <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
+            {t[0].toUpperCase() + t.slice(1)}
+          </button>
+        ))}
+      </nav>
+      <div className="dot">
+        <span className={"pill " + (status.has_api_key ? "ok" : status.loaded ? "bad" : "")}>
+          {status.loaded ? (status.has_api_key ? "api ✓" : "api key missing") : "api"}
+        </span>
+        <span>solved <b>{stats.solved ?? 0}</b></span>
+        <span>spend <b>${(+(stats.usd ?? 0)).toFixed(2)}</b></span>
+        <span>cache <b>{Math.round((+(stats.cache ?? 0)) * 100)}%</b></span>
+        <span className={"pill " + (status.running ? "ok" : "")}>
+          {status.running ? "running " + (status.running_path || "") : "idle"}
+        </span>
       </div>
-    </div>`;
-  }).join("");
+    </header>
+  );
 }
 
-// delegated control actions
-el("control").addEventListener("click", async (e)=>{
-  const t = e.target;
-  if(t.dataset.add){ const j = await jpost(`/api/challenge/${t.dataset.add}/add_agent`); if(j.result) toast(j.result); renderControl(); }
-  else if(t.dataset.stopch){ await jpost(`/api/challenge/${t.dataset.stopch}/stop`); renderControl(); }
-  else if(t.dataset.stopag){ const [c,a]=t.dataset.stopag.split("|"); await jpost(`/api/challenge/${c}/agent/${a}/stop`); renderControl(); }
-});
-el("control").addEventListener("keydown", async (e)=>{
-  if(e.key==="Enter" && e.target.dataset.hint){
-    const text = e.target.value.trim(); if(!text) return;
-    await jpost(`/api/challenge/${e.target.dataset.hint}/hint`, {text});
-    e.target.value=""; toast("hint sent");
+// ======================================================================
+// Solve tab — options, live control board, live log
+// ======================================================================
+function HintInput({ name }) {
+  const [text, setText] = useState("");
+  return (
+    <input placeholder="hint to team…" value={text}
+      onChange={e => setText(e.target.value)}
+      onKeyDown={async e => {
+        if (e.key === "Enter") {
+          const t = text.trim(); if (!t) return;
+          await jpost(`/api/challenge/${encodeURIComponent(name)}/hint`, { text: t });
+          setText("");
+        }
+      }} />
+  );
+}
+
+function ControlBoard({ run, solvedMap, onAction }) {
+  const chals = run.challenges || [];
+  if (!run.active && !chals.length) {
+    return <div className="hint">No active run. Start one above, then control agents here live.</div>;
   }
-});
-el("pause").onclick = async ()=>{ const r=await jget("/api/run"); await jpost("/api/pause",{paused:!r.paused}); renderControl(); };
-function toast(m){ const d=el("log"); const n=document.createElement("div"); n.innerHTML=`<span class="t">·</span> ${esc(m)}`; d.appendChild(n); d.scrollTop=d.scrollHeight; }
+  return (
+    <React.Fragment>
+      {chals.map(c => {
+        const flag = c.flag || solvedMap[c.name];
+        const n = encodeURIComponent(c.name);
+        return (
+          <div key={c.name} className={"cc " + (flag ? "solved" : "")}>
+            <div className="hd">
+              <span className="name">{c.name}</span>
+              <span className="badge">{c.category || "?"}</span>
+              <span className="sp">${(c.usd || 0).toFixed(3)} left ${(c.remaining || 0).toFixed(3)}</span>
+            </div>
+            {flag ? <div className="flag">🚩 {flag}</div> : null}
+            {(c.agents || []).map(a => (
+              <div key={a.name} className="ag">
+                <span className="an">{a.name}</span>
+                <span className="ad">{a.running ? "step " + a.steps : "stopped"}</span>
+                {a.running ? (
+                  <button onClick={() => onAction("stopag", c.name, a.name)}>stop</button>
+                ) : null}
+              </div>
+            ))}
+            <div className="hintrow">
+              <button onClick={() => onAction("add", c.name)}>+ agent</button>
+              <button className="danger" onClick={() => onAction("stopch", c.name)}>stop challenge</button>
+              <HintInput name={c.name} />
+            </div>
+          </div>
+        );
+      })}
+    </React.Fragment>
+  );
+}
 
-let controlTimer;
-function startControlPoll(){ clearInterval(controlTimer); controlTimer=setInterval(renderControl, 2000); renderControl(); }
+function SolveTab({ opts, setOpts, run, paused, solvedMap, logs, onStart, onStop, onPause, onControl }) {
+  const logRef = useRef(null);
+  useEffect(() => { const el = logRef.current; if (el) el.scrollTop = el.scrollHeight; }, [logs]);
+  const set = (k, v) => setOpts(o => ({ ...o, [k]: v }));
+  return (
+    <section>
+      <div className="row">
+        <label>path <input value={opts.path} size="18" onChange={e => set("path", e.target.value)} /></label>
+        <label>run $ <input value={opts.budget} size="5" onChange={e => set("budget", e.target.value)} /></label>
+        <label>per-chal $ <input value={opts.per_challenge} size="5" onChange={e => set("per_challenge", e.target.value)} /></label>
+        <label>parallel <input value={opts.parallel} size="3" onChange={e => set("parallel", e.target.value)} /></label>
+        <label>max agents <input value={opts.max_agents} size="3" onChange={e => set("max_agents", e.target.value)} /></label>
+        <label><input type="checkbox" checked={opts.submit} onChange={e => set("submit", e.target.checked)} /> submit to CTFd</label>
+        <button className="go" onClick={() => onStart(opts.path)}>▶ Solve</button>
+        <button onClick={onPause}>{paused ? "▶ Resume" : "⏸ Pause"}</button>
+        <button className="danger" onClick={onStop}>■ Stop run</button>
+      </div>
+      <div className="grid">
+        <div className="panel">
+          <div className="sec">Agents (live control)</div>
+          <ControlBoard run={run} solvedMap={solvedMap} onAction={onControl} />
+        </div>
+        <div className="panel">
+          <div className="sec">Live log</div>
+          <div id="log" ref={logRef}>
+            {logs.map((l, i) => (
+              <div key={i} className={"k-" + l.kind}>
+                <span className="t">{fmtTime(l.ts)}</span> {l.text}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
-function logLine(ev){
-  const log = el("log"); const d = document.createElement("div"); d.className="k-"+ev.kind;
-  let t=""; switch(ev.kind){
-    case "challenge_start": t=`▶ ${ev.challenge}`; break;
-    case "triaged": t=`🔎 ${ev.challenge}: ${ev.category} — ${(ev.hypotheses||[]).join("; ")}`; break;
-    case "escalate": t=`➕ ${ev.challenge}: ${ev.agents} agents`; break;
-    case "tool_call": t=`⚙ ${ev.agent} ${ev.tool} ${(ev.args||"").slice(0,80)}`; break;
-    case "flag_accepted": t=`🚩 ${ev.challenge}: ${ev.flag}`; break;
-    case "submit_result": t=`📤 ${ev.challenge}: ${ev.status}`; break;
-    case "challenge_done": t=`■ ${ev.challenge}: ${ev.status} ($${(ev.usd||0).toFixed(3)})`; break;
-    case "run_complete": t=`✔ complete: ${ev.solved}/${ev.total}  $${(ev.usd||0).toFixed(3)}`; break;
-    case "run_error": t=`✖ error: ${ev.error}`; break;
-    case "run_cancelled": t=`✖ cancelled`; break;
-    case "paused": t=`⏸ paused${ev.interrupted?` — interrupted ${ev.interrupted} running command(s)`:""}`; break;
-    case "resumed": t=`▶ resumed`; break;
-    case "hint": t=`💡 ${ev.challenge}: ${ev.text}`; break;
-    case "agent_stopped": t=`⏹ ${ev.agent} stopped`; break;
-    case "challenge_stopped": t=`⏹ ${ev.challenge} stopped`; break;
-    case "skip": t=`⏭ ${ev.challenge}: ${ev.reason}`; break;
-    default: return;
-  }
-  d.innerHTML = `<span class="t">${fmtTime(ev.ts)}</span> ${t}`;
-  log.appendChild(d); log.scrollTop=log.scrollHeight;
-  if(log.children.length>1500) log.removeChild(log.firstChild);
+// ======================================================================
+// Challenges tab
+// ======================================================================
+function ChallengesTab({ onSolve }) {
+  const [path, setPath] = useState("challenges");
+  const [auto, setAuto] = useState(true);
+  const [data, setData] = useState({ challenges: [] });
+  const load = useCallback(async () => {
+    setData(await jget("/api/challenges?path=" + encodeURIComponent(path)));
+  }, [path]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!auto) return;
+    const id = setInterval(load, 15000);
+    return () => clearInterval(id);
+  }, [auto, load]);
+  return (
+    <section>
+      <div className="row">
+        <label>path <input value={path} size="18" onChange={e => setPath(e.target.value)} /></label>
+        <button onClick={load}>↻ Refresh</button>
+        <label><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> auto every 15s</label>
+        <span className="hint">
+          {data.error ? "" : `${(data.challenges || []).length} challenge(s) · last fetch ${fmtAgo(data.last_fetch)}`}
+        </span>
+      </div>
+      <p className="hint">Challenges are fetched by a cron script (<code>scripts/fetch_cron.sh</code>, every minute), not from here.
+        This view shows what's on disk. Click <b>Solve this path</b> to run the solver over this folder.</p>
+      <div className="row"><button className="go" onClick={() => onSolve(path)}>▶ Solve this path</button></div>
+      <div className="panel">
+        {data.error ? <div className="muted">{data.error}</div> : (
+          <div className="cardgrid">
+            {(data.challenges || []).map(c => (
+              <div key={c.name} className={"card " + (c.solved ? "solved" : "unsolved")}>
+                <div className="name">{c.name} <span className="badge">{c.category || "?"}</span></div>
+                <div className="meta">{c.points || 0} pts · {c.files.length} file(s){c.connection ? " · " + c.connection : ""}</div>
+                {c.solved ? <div className="flag">✓ solved</div> : null}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
 }
-function handle(ev){
-  logLine(ev);
-  if(ev.kind==="flag_accepted"){ solved[ev.challenge]=ev.flag; renderControl(); }
-  if(ev.kind==="challenge_start"||ev.kind==="triaged"||ev.kind==="escalate"
-     ||ev.kind==="challenge_done"||ev.kind==="agent_stopped"||ev.kind==="challenge_stopped"){ renderControl(); }
-  if(ev.kind==="run_complete"){ setStats(ev.solved,ev.usd,ev.cache_ratio); el("run-pill").textContent="idle"; el("run-pill").className="pill"; clearInterval(controlTimer); renderControl(); }
-  if(ev.kind==="run_error"||ev.kind==="run_cancelled"){ el("run-pill").textContent="idle"; el("run-pill").className="pill"; clearInterval(controlTimer); renderControl(); }
-}
-let ws;
-function connect(){
-  ws = new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
-  ws.onmessage = e => { const ev=JSON.parse(e.data); if(ev.kind!=="idle") handle(ev); };
-  ws.onclose = () => setTimeout(connect, 1500);
-}
-async function startSolve(path){
-  for(const k in solved) delete solved[k];
-  el("control").innerHTML=""; el("log").innerHTML="";
-  document.querySelector('nav button[data-tab="solve"]').click();
-  const j = await jpost("/api/solve", {
-    path, budget: parseFloat(el("budget").value), per_challenge: parseFloat(el("perchal").value),
-    parallel: parseInt(el("parallel").value), max_agents: parseInt(el("maxagents").value),
-    submit: el("submit").checked });
-  if(j.error){ alert(j.error); return; }
-  el("run-pill").textContent="running"; el("run-pill").className="pill ok"; connect(); startControlPoll();
-}
-el("start").onclick = () => startSolve(el("path").value);
-el("stop").onclick = () => jpost("/api/stop");
 
-// ---- challenges ----
-let chAuto;
-async function loadChallenges(){
-  const path = el("ch-path").value;
-  const j = await jget("/api/challenges?path="+encodeURIComponent(path));
-  const cards = el("ch-cards"); cards.innerHTML="";
-  if(j.error){ cards.innerHTML=`<div class="muted">${j.error}</div>`; el("ch-fetchinfo").textContent=""; return; }
-  el("ch-fetchinfo").textContent = `${j.challenges.length} challenge(s) · last fetch ${fmtAgo(j.last_fetch)}`;
-  for(const c of j.challenges){
-    const d=document.createElement("div"); d.className="card "+(c.solved?"solved":"unsolved");
-    d.innerHTML=`<div class="name">${c.name} <span class="badge">${c.category||"?"}</span></div>`+
-      `<div class="meta">${c.points||0} pts · ${c.files.length} file(s)${c.connection?" · "+c.connection:""}</div>`+
-      (c.solved?`<div class="flag">✓ solved</div>`:"");
-    cards.appendChild(d);
-  }
+// ======================================================================
+// Runs tab
+// ======================================================================
+function RunsTab() {
+  const [runs, setRuns] = useState([]);
+  const [detail, setDetail] = useState(null);
+  const load = useCallback(async () => { setRuns((await jget("/api/runs")).runs || []); }, []);
+  useEffect(() => { load(); }, [load]);
+  const openDetail = async id => setDetail(await jget("/api/runs/" + encodeURIComponent(id)));
+  return (
+    <section>
+      <div className="row"><button onClick={load}>↻ Refresh</button></div>
+      <div className="grid">
+        <div className="panel">
+          <div className="sec">Past runs</div>
+          <table>
+            <thead><tr><th>when</th><th>path</th><th>solved</th><th>$</th></tr></thead>
+            <tbody>
+              {runs.map(r => (
+                <tr key={r.id} className="clickable" onClick={() => openDetail(r.id)}>
+                  <td>{fmtAgo(r.started)}</td>
+                  <td>{(r.args && r.args.path) || ""}</td>
+                  <td>{r.solved}/{r.total}</td>
+                  <td>${r.usd.toFixed(3)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="panel">
+          <div className="sec">Run detail</div>
+          {!detail ? <div className="hint">Select a run.</div> : (
+            <React.Fragment>
+              <div><b>{detail.id}</b> — {detail.solved}/{detail.total} solved · ${detail.usd.toFixed(3)}</div>
+              <table>
+                <thead><tr><th>challenge</th><th>cat</th><th>status</th><th>flag</th><th>$</th></tr></thead>
+                <tbody>
+                  {(detail.results || []).map((r, i) => (
+                    <tr key={i}>
+                      <td>{r.challenge}</td>
+                      <td>{r.category || ""}</td>
+                      <td className={r.status === "solved" ? "flag" : "muted"}>{r.status}</td>
+                      <td className="flag">{r.flag || ""}</td>
+                      <td>${(r.usd || 0).toFixed(3)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </React.Fragment>
+          )}
+        </div>
+      </div>
+    </section>
+  );
 }
-el("ch-refresh").onclick = loadChallenges;
-el("ch-solve").onclick = () => startSolve(el("ch-path").value);
-el("ch-auto").onchange = e => { clearInterval(chAuto); if(e.target.checked) chAuto=setInterval(()=>{ if(el("tab-challenges").classList.contains("active")) loadChallenges(); },15000); };
-el("ch-auto").onchange({target:el("ch-auto")});
 
-// ---- runs ----
-async function loadRuns(){
-  const j = await jget("/api/runs");
-  const body = el("runs-body"); body.innerHTML="";
-  for(const r of j.runs){
-    const tr=document.createElement("tr"); tr.className="clickable";
-    tr.innerHTML=`<td>${fmtAgo(r.started)}</td><td>${(r.args&&r.args.path)||""}</td>`+
-      `<td>${r.solved}/${r.total}</td><td>$${r.usd.toFixed(3)}</td>`;
-    tr.onclick=()=>loadRunDetail(r.id); body.appendChild(tr);
-  }
+// ======================================================================
+// Tools tab
+// ======================================================================
+const PIP = ["pwntools", "pycryptodome", "z3-solver", "sympy", "gmpy2", "requests", "pillow", "volatility3", "capstone", "pyelftools"];
+function ToolRow({ name, ok }) {
+  return <div>{ok ? "✓" : "✗"} <span style={{ color: ok ? "var(--green)" : "var(--red)" }}>{name}</span></div>;
 }
-async function loadRunDetail(id){
-  const j = await jget("/api/runs/"+encodeURIComponent(id));
-  let h=`<div><b>${id}</b> — ${j.solved}/${j.total} solved · $${j.usd.toFixed(3)}</div><table><thead><tr><th>challenge</th><th>cat</th><th>status</th><th>flag</th><th>$</th></tr></thead><tbody>`;
-  for(const r of j.results){ h+=`<tr><td>${r.challenge}</td><td>${r.category||""}</td>`+
-    `<td class="${r.status==='solved'?'flag':'muted'}">${r.status}</td><td class="flag">${r.flag||""}</td><td>$${(r.usd||0).toFixed(3)}</td></tr>`; }
-  el("run-detail").innerHTML=h+"</tbody></table>";
+function ToolsTab() {
+  const [doc, setDoc] = useState(null);
+  const load = useCallback(async () => setDoc(await jget("/api/doctor")), []);
+  useEffect(() => { load(); }, [load]);
+  if (!doc) return <section><div className="row"><button onClick={load}>↻ Refresh</button></div></section>;
+  const apt = [...new Set((doc.missing || [])
+    .filter(m => m.pkg && /^[a-z0-9.+-]+$/.test(m.pkg) && !PIP.includes(m.pkg))
+    .map(m => m.pkg))];
+  const hints = (apt.length ? `apt:  sudo apt install ${apt.join(" ")}\n` : "") + `pip:  pip install ${PIP.join(" ")}`;
+  return (
+    <section>
+      <div className="row"><button onClick={load}>↻ Refresh</button></div>
+      <div className="grid">
+        <div className="panel">
+          <div className="sec">CLI tools</div>
+          {Object.entries(doc.cli).sort().map(([n, ok]) => <ToolRow key={n} name={n} ok={ok} />)}
+        </div>
+        <div className="panel">
+          <div className="sec">Python libs</div>
+          {Object.entries(doc.py).sort().map(([n, ok]) => <ToolRow key={n} name={n} ok={ok} />)}
+        </div>
+      </div>
+      <div className="panel" style={{ marginTop: 12 }}>
+        <div className="sec">Install hints</div>
+        <pre className="hint">{hints}</pre>
+      </div>
+    </section>
+  );
 }
-el("runs-refresh").onclick = loadRuns;
 
-// ---- tools ----
-async function loadTools(){
-  const j = await jget("/api/doctor");
-  const row = (n,ok)=>`<div>${ok?"✓":"✗"} <span style="color:${ok?'var(--green)':'var(--red)'}">${n}</span></div>`;
-  el("cli-tools").innerHTML = Object.entries(j.cli).sort().map(([n,ok])=>row(n,ok)).join("");
-  el("py-tools").innerHTML = Object.entries(j.py).sort().map(([n,ok])=>row(n,ok)).join("");
-  const PIP=["pwntools","pycryptodome","z3-solver","sympy","gmpy2","requests","pillow","volatility3","capstone","pyelftools"];
-  const apt=j.missing.filter(m=>m.pkg&&/^[a-z0-9.+-]+$/.test(m.pkg)&&!PIP.includes(m.pkg)).map(m=>m.pkg);
-  el("install-hints").textContent =
-    (apt.length?`apt:  sudo apt install ${[...new Set(apt)].join(" ")}\n`:"")+
-    `pip:  pip install ${PIP.join(" ")}`;
-}
-el("tools-refresh").onclick = loadTools;
+// ======================================================================
+// App — owns status polling, the websocket, the live run snapshot, and the log
+// ======================================================================
+function App() {
+  const [tab, setTab] = useState("solve");
+  const [status, setStatus] = useState({ loaded: false, running: false, has_api_key: false, running_path: "" });
+  const [stats, setStats] = useState({ solved: 0, usd: 0, cache: 0 });
+  const [opts, setOpts] = useState({ path: "challenges", budget: "2.00", per_challenge: "0.50",
+    parallel: "4", max_agents: "3", submit: false });
+  const [run, setRun] = useState({ active: false, paused: false, challenges: [] });
+  const [logs, setLogs] = useState([]);
+  const solvedMap = useRef({});
+  const wsRef = useRef(null);
+  const optsInit = useRef(false);
 
-// ---- boot ----
-async function boot(){
-  await refreshStatus();
-  setInterval(refreshStatus, 5000);
-  connect();
-  const s = await jget("/api/status");
-  if(s.running) startControlPoll(); else renderControl();
+  const pushLog = useCallback(ev => {
+    const text = eventText(ev);
+    if (text == null) return;
+    setLogs(prev => {
+      const next = prev.concat([{ ts: ev.ts, kind: ev.kind, text }]);
+      return next.length > 1500 ? next.slice(next.length - 1500) : next;
+    });
+  }, []);
+
+  const refreshRun = useCallback(async () => {
+    const r = await jget("/api/run");
+    for (const c of r.challenges || []) if (c.flag) solvedMap.current[c.name] = c.flag;
+    setRun(r);
+  }, []);
+
+  const refreshStatus = useCallback(async () => {
+    const s = await jget("/api/status");
+    setStatus({ loaded: true, running: s.running, has_api_key: s.has_api_key, running_path: s.running_path || "" });
+    if (!optsInit.current) {
+      optsInit.current = true;
+      setOpts(o => ({ ...o,
+        budget: s.budget ? String(s.budget.per_run) : o.budget,
+        per_challenge: s.budget ? String(s.budget.per_challenge) : o.per_challenge,
+        parallel: s.concurrency ? String(s.concurrency.challenges) : o.parallel,
+        max_agents: s.team ? String(s.team.max_agents) : o.max_agents }));
+    }
+    if (s.summary) setStats({ solved: s.summary.solved, usd: s.summary.usd, cache: s.summary.cache_ratio });
+  }, []);
+
+  // websocket: live events -> log + snapshot/stat refreshes; auto-reconnect.
+  const connect = useCallback(() => {
+    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+    wsRef.current = ws;
+    ws.onmessage = e => {
+      const ev = JSON.parse(e.data);
+      if (ev.kind === "idle") return;
+      pushLog(ev);
+      if (ev.kind === "flag_accepted") { solvedMap.current[ev.challenge] = ev.flag; refreshRun(); }
+      if (["challenge_start", "triaged", "escalate", "challenge_done",
+           "agent_stopped", "challenge_stopped", "paused", "resumed"].includes(ev.kind)) refreshRun();
+      if (ev.kind === "run_complete") setStats({ solved: ev.solved, usd: ev.usd, cache: ev.cache_ratio });
+      if (["run_complete", "run_error", "run_cancelled"].includes(ev.kind)) {
+        setStatus(s => ({ ...s, running: false })); refreshRun();
+      }
+    };
+    ws.onclose = () => setTimeout(connect, 1500);
+  }, [pushLog, refreshRun]);
+
+  useEffect(() => {
+    refreshStatus();
+    refreshRun();
+    connect();
+    const si = setInterval(refreshStatus, 5000);
+    const ri = setInterval(refreshRun, 2000);
+    return () => { clearInterval(si); clearInterval(ri);
+      if (wsRef.current) { wsRef.current.onclose = null; wsRef.current.close(); } };
+  }, [refreshStatus, refreshRun, connect]);
+
+  const onStart = useCallback(async path => {
+    solvedMap.current = {};
+    setLogs([]);
+    setTab("solve");
+    const j = await jpost("/api/solve", {
+      path, budget: parseFloat(opts.budget), per_challenge: parseFloat(opts.per_challenge),
+      parallel: parseInt(opts.parallel), max_agents: parseInt(opts.max_agents), submit: opts.submit });
+    if (j.error) { alert(j.error); return; }
+    setStatus(s => ({ ...s, running: true }));
+    refreshRun();
+  }, [opts, refreshRun]);
+
+  const onStop = useCallback(() => jpost("/api/stop"), []);
+  const onPause = useCallback(async () => {
+    const r = await jget("/api/run");
+    await jpost("/api/pause", { paused: !r.paused });
+    refreshRun();
+  }, [refreshRun]);
+
+  const onControl = useCallback(async (action, name, agent) => {
+    const n = encodeURIComponent(name);
+    if (action === "add") await jpost(`/api/challenge/${n}/add_agent`);
+    else if (action === "stopch") await jpost(`/api/challenge/${n}/stop`);
+    else if (action === "stopag") await jpost(`/api/challenge/${n}/agent/${encodeURIComponent(agent)}/stop`);
+    refreshRun();
+  }, [refreshRun]);
+
+  return (
+    <React.Fragment>
+      <Header tab={tab} setTab={setTab} status={status} stats={stats} />
+      <main>
+        {tab === "solve" && (
+          <SolveTab opts={opts} setOpts={setOpts} run={run} paused={run.paused}
+            solvedMap={solvedMap.current} logs={logs}
+            onStart={onStart} onStop={onStop} onPause={onPause} onControl={onControl} />
+        )}
+        {tab === "challenges" && <ChallengesTab onSolve={onStart} />}
+        {tab === "runs" && <RunsTab />}
+        {tab === "tools" && <ToolsTab />}
+      </main>
+    </React.Fragment>
+  );
 }
-boot();
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
 </script>
 </body>
 </html>

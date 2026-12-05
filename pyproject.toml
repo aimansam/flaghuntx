@@ -28,7 +28,7 @@ build-backend = "setuptools.build_meta"
 include = ["flaghuntx*"]
 
 [tool.setuptools.package-data]
-flaghuntx = ["agents/prompts/*.md", "web/static/*"]
+flaghuntx = ["agents/prompts/*.md", "web/static/*", "web/static/vendor/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
