@@ -11,6 +11,9 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile
+      # Skip BuildKit provenance/SBOM attestations: faster export, plain image (not a manifest list).
+      provenance: false
+      sbom: false
     image: flaghuntx:latest
     env_file: .env
     environment:
@@ -27,11 +30,10 @@ services:
     restart: unless-stopped
 
   # Cron-style fetcher: pulls newly released CTFd challenges every minute. No AI, no UI.
+  # Reuses the image built by the flaghuntx service (no second build); never pulls from a registry.
   fetcher:
     image: flaghuntx:latest
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
+    pull_policy: never
     env_file: .env
     environment:
       CHALLENGES_DIR: challenges
